@@ -7,7 +7,9 @@ const crypto = require("node:crypto");
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, "public");
-const DATA_DIR = path.join(ROOT, "data");
+// En el hosting, DATA_DIR apunta al disco permanente (ej.: /data). En la compu, a la carpeta data/.
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
+const CARTA_INICIAL = path.join(ROOT, "data", "carta.json"); // la carta que viene en el repositorio
 const CARTA_FILE = path.join(DATA_DIR, "carta.json");
 const CARTA_BACKUP = path.join(DATA_DIR, "carta.backup.json");
 const PEDIDOS_FILE = path.join(DATA_DIR, "pedidos.json");
@@ -28,13 +30,23 @@ function escribirJSON(file, data) {
 }
 
 // ---------- Configuración / contraseña ----------
-if (!fs.existsSync(CONFIG)) {
-  const pw = "pueyrredon-" + crypto.randomBytes(3).toString("hex");
-  fs.writeFileSync(CONFIG, JSON.stringify({ adminPassword: pw }, null, 2));
-  console.log("Se creó config.json. Contraseña del panel: " + pw);
+// En el hosting se usa la variable ADMIN_PASSWORD. En la compu, config.json (se crea solo si falta).
+let PASSWORD = process.env.ADMIN_PASSWORD;
+if (!PASSWORD) {
+  if (!fs.existsSync(CONFIG)) {
+    const pw = "pueyrredon-" + crypto.randomBytes(3).toString("hex");
+    fs.writeFileSync(CONFIG, JSON.stringify({ adminPassword: pw }, null, 2));
+    console.log("Se creó config.json. Contraseña del panel: " + pw);
+  }
+  PASSWORD = JSON.parse(fs.readFileSync(CONFIG, "utf8")).adminPassword;
 }
-const config = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
-const PASSWORD = process.env.ADMIN_PASSWORD || config.adminPassword;
+
+// ---------- Primer arranque en un disco nuevo: copiar la carta del repositorio ----------
+fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(CARTA_FILE)) {
+  fs.copyFileSync(CARTA_INICIAL, CARTA_FILE);
+  console.log("Carta inicial copiada a " + CARTA_FILE);
+}
 
 // ---------- Datos en memoria ----------
 let carta = JSON.parse(fs.readFileSync(CARTA_FILE, "utf8"));
@@ -122,6 +134,16 @@ function claveCorrecta(intento) {
   return crypto.timingSafeEqual(a, b);
 }
 
+// ---------- IP real del cliente ----------
+// En el hosting todos los pedidos pasan por un proxy; la IP real viene en estos encabezados.
+function ipCliente(req) {
+  const real = req.headers["x-real-ip"];
+  if (real) return String(real).trim();
+  const xff = req.headers["x-forwarded-for"];
+  if (xff) return String(xff).split(",")[0].trim();
+  return req.socket.remoteAddress || "?";
+}
+
 // ---------- Límite de pedidos por dispositivo ----------
 const envios = new Map(); // ip -> [timestamps]
 function demasiadosPedidos(ip) {
@@ -132,6 +154,30 @@ function demasiadosPedidos(ip) {
   lista.push(ahora);
   return false;
 }
+
+// ---------- Freno a quien prueba contraseñas ----------
+const MAX_FALLOS = 10;
+const VENTANA_FALLOS = 15 * 60e3;
+const fallos = new Map(); // ip -> { n, desde }
+function loginBloqueado(ip) {
+  const f = fallos.get(ip);
+  if (!f) return false;
+  if (Date.now() - f.desde > VENTANA_FALLOS) { fallos.delete(ip); return false; }
+  return f.n >= MAX_FALLOS;
+}
+function registrarFallo(ip) {
+  const f = fallos.get(ip);
+  if (!f || Date.now() - f.desde > VENTANA_FALLOS) fallos.set(ip, { n: 1, desde: Date.now() });
+  else f.n++;
+}
+
+// Limpieza periódica de los registros en memoria
+setInterval(() => {
+  const ahora = Date.now();
+  for (const [ip, l] of envios) if (!l.some((t) => ahora - t < 60e3)) envios.delete(ip);
+  for (const [ip, f] of fallos) if (ahora - f.desde > VENTANA_FALLOS) fallos.delete(ip);
+  for (const [t, vence] of sesiones) if (vence < ahora) sesiones.delete(t);
+}, 10 * 60e3).unref();
 
 // ---------- Pantalla de la barra en tiempo real (Server-Sent Events) ----------
 const pantallas = new Set();
@@ -158,8 +204,9 @@ function avisarPantallas() {
 setInterval(() => { for (const res of pantallas) res.write(": ping\n\n"); }, 25e3);
 
 // ---------- Utilidades HTTP ----------
+const SEGURIDAD = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN" };
 function json(res, status, data) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.writeHead(status, { ...SEGURIDAD, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
 }
 function leerCuerpo(req) {
@@ -191,7 +238,7 @@ function servirArchivo(req, res, pathname) {
   if (!archivo.startsWith(PUBLIC + path.sep)) return json(res, 404, { error: "No encontrado" });
   fs.readFile(archivo, (err, data) => {
     if (err) return json(res, 404, { error: "No encontrado" });
-    res.writeHead(200, { "Content-Type": TIPOS[path.extname(archivo)] || "application/octet-stream", "Cache-Control": "no-cache" });
+    res.writeHead(200, { ...SEGURIDAD, "Content-Type": TIPOS[path.extname(archivo)] || "application/octet-stream", "Cache-Control": "no-cache" });
     res.end(data);
   });
 }
@@ -218,13 +265,20 @@ async function rutas(req, res, url) {
 
   // Sesión
   if (pathname === "/api/login" && m === "POST") {
+    const ip = ipCliente(req);
+    if (loginBloqueado(ip)) {
+      return json(res, 429, { error: "Demasiados intentos fallidos. Esperá 15 minutos y probá de nuevo." });
+    }
     const { password } = await leerCuerpo(req);
     if (!claveCorrecta(password)) {
+      registrarFallo(ip);
       await new Promise((r) => setTimeout(r, 600));
       return json(res, 401, { error: "Contraseña incorrecta." });
     }
+    fallos.delete(ip);
     return json(res, 200, { token: crearSesion() });
   }
+  if (pathname === "/api/salud" && m === "GET") return json(res, 200, { ok: true });
   if (pathname === "/api/logout" && m === "POST") {
     sesiones.delete(tokenDe(req));
     return json(res, 200, { ok: true });
@@ -250,7 +304,7 @@ async function rutas(req, res, url) {
     if (!ajustes.pedidosActivos) {
       return json(res, 403, { error: "Los pedidos desde la mesa están desactivados en este momento. Pedile a un mozo." });
     }
-    if (demasiadosPedidos(req.socket.remoteAddress)) {
+    if (demasiadosPedidos(ipCliente(req))) {
       return json(res, 429, { error: "Mandaste varios pedidos seguidos. Esperá un momento o llamá a un mozo." });
     }
     const body = await leerCuerpo(req);
@@ -346,6 +400,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   const ips = Object.values(require("node:os").networkInterfaces()).flat()
     .filter((n) => n && n.family === "IPv4" && !n.internal).map((n) => n.address);
+  console.log(`Datos guardados en: ${DATA_DIR}`);
   console.log(`Carta:              http://localhost:${PORT}`);
   console.log(`Panel de admin:     http://localhost:${PORT}/admin`);
   console.log(`Pantalla de barra:  http://localhost:${PORT}/barra`);
