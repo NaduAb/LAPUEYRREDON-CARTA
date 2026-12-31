@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Carta de La Pueyrredón</title>
+  <meta name="description" content="Carta de La Pueyrredón, bar de plaza en Santa Fe. El lugar donde nace Candioti Aperitivos." />
+  <meta name="theme-color" content="#FC4E48" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Jost:wght@400;500;600;700&family=Sacramento&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <svg class="hero__ondas" aria-hidden="true" viewBox="0 0 390 400" preserveAspectRatio="none" id="ondas"></svg>
+    <div class="wrap hero__inner">
+      <h1 class="logo" aria-label="La Pueyrredón">
+        <span class="logo__la">La</span>
+        <span class="logo__nombre">PUEY<br>RRE<br>DON</span>
+      </h1>
+      <svg class="hero__copa" aria-hidden="true" viewBox="0 0 150 270" id="copa"></svg>
+    </div>
+  </header>
+
+  <div class="info">
+    <div class="wrap info__inner">
+      <p class="info__texto">Bar de plaza. Alberdi 3462, Santa Fe.<br>Jueves a domingo desde las 19 h.</p>
+      <p class="mesa" id="mesa" hidden></p>
+      <div class="info__botones">
+        <a href="#tomar" class="boton boton--crema">Para tomar</a>
+        <a href="#comer" class="boton boton--claro">Para comer</a>
+      </div>
+    </div>
+  </div>
+
+  <nav class="secciones" aria-label="Secciones de la carta">
+    <div class="secciones__inner" id="tabs"></div>
+  </nav>
+
+  <main id="carta"></main>
+
+  <footer class="pie">
+    <div class="wrap pie__inner">
+      <p class="pie__frase">El lugar donde nace Candioti Aperitivos</p>
+      <a class="pie__boton" id="link-wa" target="_blank" rel="noopener">Reservar por WhatsApp</a>
+      <div class="pie__links">
+        <a id="link-ig" target="_blank" rel="noopener">@la_pueyrredon</a>
+        <a id="link-mapa" target="_blank" rel="noopener">Cómo llegar</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="iconos.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

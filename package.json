@@ -1,0 +1,10 @@
+{
+  "name": "la-pueyrredon-carta",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Carta digital de La Pueyrredón con panel de administración",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

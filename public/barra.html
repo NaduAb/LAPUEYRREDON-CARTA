@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Pedidos · La Pueyrredón</title>
+  <meta name="theme-color" content="#4F1C28" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Jost:wght@400;500;600;700&family=Sacramento&display=swap" />
+  <link rel="stylesheet" href="admin.css" />
+  <link rel="stylesheet" href="barra.css" />
+</head>
+<body class="barra-body">
+  <!-- Ingreso -->
+  <section class="login" id="vista-login" hidden>
+    <form class="login__caja" id="form-login">
+      <p class="login__la">La</p>
+      <h1 class="login__titulo">PUEYRREDON</h1>
+      <p class="login__sub">Pantalla de pedidos</p>
+      <p class="login__aviso" id="login-aviso" hidden></p>
+      <label class="campo">
+        <span>Contraseña</span>
+        <input type="password" id="login-pass" autocomplete="current-password" required />
+      </label>
+      <p class="login__error" id="login-error" role="alert"></p>
+      <button class="btn btn--principal" type="submit" id="login-btn">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Tablero -->
+  <div class="tablero" id="vista-panel" hidden>
+    <section class="tablero__panel">
+      <header class="tablero__cab">
+        <h1 class="tablero__titulo">Pedidos de las mesas</h1>
+        <div class="tablero__der">
+          <span class="chip chip--alerta" id="aviso-off" hidden>Pedidos desde la mesa desactivados</span>
+          <span class="resumen-barra" id="resumen">Sin pedidos nuevos</span>
+          <button class="chip chip--destacado" type="button" id="btn-sonido">Activar sonido</button>
+          <button class="chip" type="button" id="btn-pip" title="Abre una ventanita que queda siempre arriba de los otros programas">Ventana flotante</button>
+          <span class="conexion" id="conexion">Conectando…</span>
+          <button class="chip chip--suave" type="button" id="btn-salir">Salir</button>
+        </div>
+      </header>
+      <div class="columnas">
+        <section class="columna" aria-labelledby="t-nuevo">
+          <h2 class="columna__titulo" id="t-nuevo">Para adicionar (0)</h2>
+          <div class="columna__lista columna__lista--grilla" id="l-nuevo"></div>
+        </section>
+        <section class="columna columna--lateral" aria-labelledby="t-cerrado">
+          <h2 class="columna__titulo" id="t-cerrado">Ya adicionados (0)</h2>
+          <div class="columna__lista" id="l-cerrado"></div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="barra.js"></script>
+</body>
+</html>

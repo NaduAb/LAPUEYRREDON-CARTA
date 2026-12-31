@@ -1,0 +1,14 @@
+# Contraseña del panel: nunca se sube (ver config.example.json)
+config.json
+
+# Datos que cambian mientras el bar funciona
+data/pedidos.json
+data/ajustes.json
+data/*.backup.json
+data/*.tmp
+
+# Varios
+node_modules/
+.claude/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin · La Pueyrredón</title>
+  <meta name="theme-color" content="#4F1C28" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Jost:wght@400;500;600;700&family=Sacramento&display=swap" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <!-- Ingreso -->
+  <section class="login" id="vista-login" hidden>
+    <form class="login__caja" id="form-login">
+      <p class="login__la">La</p>
+      <h1 class="login__titulo">PUEYRREDON</h1>
+      <p class="login__sub">Panel de la carta</p>
+      <p class="login__aviso" id="login-aviso" hidden></p>
+      <label class="campo">
+        <span>Contraseña</span>
+        <input type="password" id="login-pass" autocomplete="current-password" required />
+      </label>
+      <p class="login__error" id="login-error" role="alert"></p>
+      <button class="btn btn--principal" type="submit" id="login-btn">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Panel -->
+  <div id="vista-panel" hidden>
+    <header class="barra">
+      <div class="barra__inner">
+        <h1 class="barra__titulo">Panel de la carta</h1>
+        <div class="barra__acciones">
+          <a class="barra__link" href="/" target="_blank" rel="noopener">Ver carta</a>
+          <button class="barra__link" type="button" id="btn-salir">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="ajustes" aria-label="Pedidos desde la mesa">
+      <div class="ajustes__inner">
+        <div class="ajustes__texto">
+          <h2 class="ajustes__titulo">Pedidos desde la mesa</h2>
+          <p class="ajustes__ayuda" id="pedidos-ayuda"></p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-pedidos" />
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__txt" id="toggle-pedidos-txt">—</span>
+        </label>
+        <a class="ajustes__link" href="/barra" target="_blank" rel="noopener">Abrir pantalla de pedidos</a>
+      </div>
+    </section>
+
+    <div class="herramientas">
+      <div class="herramientas__inner">
+        <label class="buscar">
+          <span class="sr">Buscar producto</span>
+          <input type="search" id="buscar" placeholder="Buscar producto…" autocomplete="off" />
+        </label>
+        <p class="resumen" id="resumen"></p>
+      </div>
+      <nav class="saltos" id="saltos" aria-label="Ir a sección"></nav>
+    </div>
+
+    <p class="banner" id="banner" hidden></p>
+
+    <main class="lista" id="lista"></main>
+
+    <div class="guardar" id="barra-guardar">
+      <div class="guardar__inner">
+        <p class="guardar__estado" id="estado-cambios">Sin cambios</p>
+        <button class="btn btn--secundario" type="button" id="btn-descartar" disabled>Descartar</button>
+        <button class="btn btn--principal" type="button" id="btn-guardar" disabled>Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+{
+  "version": 3,
+  "actualizado": "2026-12-30T23:57:29.993Z",
+  "bar": {
+    "whatsapp": "5493425418403",
+    "instagram": "la_pueyrredon",
+    "mapa": "https://www.google.com/maps/search/?api=1&query=Alberdi+3462+Santa+Fe+Argentina"
+  },
+  "grupos": [
+    {
+      "id": "tomar",
+      "nombre": "Para tomar",
+      "categorias": [
+        {
+          "id": "tragos",
+          "nombre": "Tragos",
+          "items": [
+            {
+              "id": "tragos-fernet-smash",
+              "nombre": "Fernet Smash",
+              "precio": 5800,
+              "descripcion": "Nuestro fernet de la casa, sauer, agua tónica, menta y lima. Sale en jarrita.",
+              "disponible": true
+            },
+            {
+              "id": "tragos-americano-candioti-sodeado",
+              "nombre": "Americano Candioti Sodeado",
+              "precio": 4500,
+              "disponible": true
+            },
+            {
+              "id": "tragos-amargo-oscuro",
+              "nombre": "Amargo Oscuro",
+              "precio": 4800,
+              "disponible": true
+            },
+            {
+              "id": "tragos-gin-and-tonic-estanislao",
+              "nombre": "Gin and Tonic Estanislao",
+              "precio": 5500,
+              "disponible": true
+            },
+            {
+              "id": "tragos-rosso-sodeado",
+              "nombre": "Rosso Sodeado",
+              "precio": 4800,
+              "disponible": true
+            },
+            {
+              "id": "tragos-gin-marimba-candioti",
+              "nombre": "Gin Marimba Candioti",
+              "precio": 8000,
+              "disponible": true
+            },
+            {
+              "id": "tragos-tonico-ferpecto",
+              "nombre": "Tónico Ferpecto",
+              "precio": 4700,
+              "disponible": true
+            },
+            {
+              "id": "tragos-muchacha-julep",
+              "nombre": "Muchacha Julep",
+              "precio": 4900,
+              "disponible": true
+            },
+            {
+              "id": "tragos-negroni-de-la-casa",
+              "nombre": "Negroni de la Casa",
+              "precio": 9000,
+              "descripcion": "Rosso Candioti, gin Maria y Muchacha Candioti.",
+              "disponible": true
+            },
+            {
+              "id": "tragos-cabernet-de-verano",
+              "nombre": "Cabernet de Verano",
+              "precio": 5000,
+              "disponible": true
+            },
+            {
+              "id": "tragos-amargo-cardamomo",
+              "nombre": "Amargo Cardamomo",
+              "precio": 3500,
+              "disponible": true
+            },
+            {
+              "id": "tragos-vermut-rosa",
+              "nombre": "Vermut Rosa",
+              "precio": 4900,
+              "disponible": true
+            },
+            {
+              "id": "tragos-capitana-america",
+              "nombre": "Capitana América",
+              "precio": 4800,
+              "descripcion": "Nuestro bitter Capitana con agua tónica y rodaja de pepino.",
+              "disponible": true
+            },
+            {
+              "id": "tragos-americano-de-plaza",
+              "nombre": "Americano de Plaza",
+              "precio": 4800,
+              "descripcion": "Capitana bitter, Rosso Candioti, soda y rodaja de naranja.",
+              "disponible": true
+            },
+            {
+              "id": "tragos-tonico-cardamomo",
+              "nombre": "Tónico Cardamomo",
+              "precio": 4800,
+              "descripcion": "Americano Candioti Cardamomo, gin Estanislao, agua tónica y lima.",
+              "disponible": true
+            },
+            {
+              "id": "tragos-cardamomo-sodeado",
+              "nombre": "Cardamomo Sodeado",
+              "precio": 4600,
+              "disponible": true
+            },
+            {
+              "id": "tragos-gin-mango-grape",
+              "nombre": "Gin Mango Grape",
+              "precio": 5500,
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "botellas",
+          "nombre": "Botellas de vermut",
+          "items": [
+            {
+              "id": "botellas-muchacha",
+              "nombre": "Muchacha",
+              "precio": 18700,
+              "disponible": true
+            },
+            {
+              "id": "botellas-ferpecto",
+              "nombre": "Ferpecto",
+              "precio": 18700,
+              "disponible": true
+            },
+            {
+              "id": "botellas-rosso",
+              "nombre": "Rosso",
+              "precio": 18700,
+              "disponible": true
+            },
+            {
+              "id": "botellas-capitana",
+              "nombre": "Capitana",
+              "precio": 18700,
+              "disponible": true
+            },
+            {
+              "id": "botellas-amargo",
+              "nombre": "Amargo",
+              "precio": 18700,
+              "disponible": true
+            },
+            {
+              "id": "botellas-cardamomo",
+              "nombre": "Cardamomo",
+              "precio": 18700,
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "cervezas",
+          "nombre": "Cervezas",
+          "items": [
+            {
+              "id": "cervezas-lata-heineken",
+              "nombre": "Lata Heineken",
+              "precio": 5000,
+              "disponible": true
+            },
+            {
+              "id": "cervezas-lata-ipa",
+              "nombre": "Lata IPA",
+              "precio": 5000,
+              "disponible": true
+            },
+            {
+              "id": "cervezas-lata-apa",
+              "nombre": "Lata APA",
+              "precio": 5000,
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "sin-alcohol",
+          "nombre": "Sin alcohol",
+          "items": [
+            {
+              "id": "sin-alcohol-limonada",
+              "nombre": "Limonada",
+              "precio": 4200,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-agua",
+              "nombre": "Agua",
+              "precio": 3200,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-soda-estambul",
+              "nombre": "Soda Estambul",
+              "precio": 3500,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-coca-cola",
+              "nombre": "Coca-Cola",
+              "precio": 3500,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-coca-cola-sin-azucar",
+              "nombre": "Coca-Cola sin azúcar",
+              "precio": 3500,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-fanta",
+              "nombre": "Fanta",
+              "precio": 3500,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-sprite",
+              "nombre": "Sprite",
+              "precio": 3500,
+              "disponible": true
+            },
+            {
+              "id": "sin-alcohol-schweppes-tonica-1-5-l",
+              "nombre": "Schweppes Tónica 1,5 l",
+              "precio": 6500,
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "whisky",
+          "nombre": "Whisky",
+          "items": [
+            {
+              "id": "whisky-johnnie-walker-black-label",
+              "nombre": "Johnnie Walker Black Label",
+              "precio": 12000,
+              "disponible": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comer",
+      "nombre": "Para comer",
+      "categorias": [
+        {
+          "id": "picoteo",
+          "nombre": "Picoteo",
+          "items": [
+            {
+              "id": "picoteo-cazuelita-de-aceitunas-y-queso",
+              "nombre": "Cazuelita de aceitunas y queso",
+              "precio": 4800,
+              "disponible": true
+            },
+            {
+              "id": "picoteo-cazuelita-de-salamin",
+              "nombre": "Cazuelita de salamín",
+              "precio": 4800,
+              "disponible": true
+            },
+            {
+              "id": "picoteo-cazuelita-de-lupines",
+              "nombre": "Cazuelita de lupines",
+              "precio": 3500,
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "papas",
+          "nombre": "Papas",
+          "items": [
+            {
+              "id": "papas-papas-fritas",
+              "nombre": "Papas fritas",
+              "precio": 11500,
+              "disponible": true
+            },
+            {
+              "id": "papas-papas-cheddar",
+              "nombre": "Papas cheddar",
+              "precio": 13000,
+              "descripcion": "Papas bastón fritas con queso cheddar, panceta y verdeo.",
+              "disponible": true
+            },
+            {
+              "id": "papas-papas-a-caballo",
+              "nombre": "Papas a caballo",
+              "precio": 13000,
+              "descripcion": "Porción grande, doble huevo, verdeo y panceta.",
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "empanadas",
+          "nombre": "Empanadas",
+          "items": [
+            {
+              "id": "empanadas-carne-cortada-a-cuchillo",
+              "nombre": "Carne cortada a cuchillo",
+              "precio": 4500,
+              "disponible": true
+            },
+            {
+              "id": "empanadas-jamon-y-queso",
+              "nombre": "Jamón y queso",
+              "precio": 3500,
+              "descripcion": "Al horno.",
+              "disponible": true
+            },
+            {
+              "id": "empanadas-caprese",
+              "nombre": "Caprese",
+              "precio": 3500,
+              "descripcion": "Al horno, con albahaca, queso y tomate.",
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "picadas",
+          "nombre": "Picadas",
+          "items": [
+            {
+              "id": "picadas-salame-y-queso",
+              "nombre": "Salame y queso",
+              "precio": 15000,
+              "disponible": true
+            },
+            {
+              "id": "picadas-milanesa-con-papas-fritas",
+              "nombre": "Milanesa con papas fritas",
+              "precio": 48000,
+              "descripcion": "Para dos.",
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "pizzas",
+          "nombre": "Pizzas",
+          "items": [
+            {
+              "id": "pizzas-muzzarella",
+              "nombre": "Muzzarella",
+              "precio": 14000,
+              "descripcion": "Con orégano y aceitunas.",
+              "disponible": true
+            },
+            {
+              "id": "pizzas-4-quesos",
+              "nombre": "4 Quesos",
+              "precio": 15000,
+              "descripcion": "Queso roquefort, muzzarella y cebolla caramelizada.",
+              "disponible": true
+            },
+            {
+              "id": "pizzas-especial",
+              "nombre": "Especial",
+              "precio": 15000,
+              "descripcion": "Muzzarella, jamón cocido, aceitunas verdes y morrones asados.",
+              "disponible": true
+            },
+            {
+              "id": "pizzas-vegetales-salteados",
+              "nombre": "Vegetales salteados",
+              "precio": 15000,
+              "disponible": true
+            },
+            {
+              "id": "pizzas-napolitana",
+              "nombre": "Napolitana",
+              "precio": 15000,
+              "disponible": true
+            },
+            {
+              "id": "pizzas-pepperoni",
+              "nombre": "Pepperoni",
+              "precio": 15000,
+              "disponible": true
+            },
+            {
+              "id": "pizzas-roquefort",
+              "nombre": "Roquefort",
+              "precio": 15000,
+              "disponible": true
+            },
+            {
+              "id": "pizzas-caprese",
+              "nombre": "Caprese",
+              "precio": 15000,
+              "descripcion": "Muzzarella, albahaca y tomates cherry.",
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "sandwiches",
+          "nombre": "Sándwiches",
+          "items": [
+            {
+              "id": "sandwiches-carlitos-de-berenjena",
+              "nombre": "Carlitos de berenjena",
+              "precio": 11000,
+              "descripcion": "Pan de lomo, mermelada de tomate rosso, berenjena, muzzarella y aderezo de la casa.",
+              "disponible": true
+            },
+            {
+              "id": "sandwiches-tostado-de-jamon-y-queso",
+              "nombre": "Tostado de jamón y queso",
+              "precio": 12000,
+              "disponible": true
+            },
+            {
+              "id": "sandwiches-bondiola-beer",
+              "nombre": "Bondiola Beer",
+              "precio": 16500,
+              "disponible": true
+            }
+          ]
+        },
+        {
+          "id": "hamburguesas",
+          "nombre": "Hamburguesas",
+          "tituloChico": true,
+          "items": [
+            {
+              "id": "hamburguesas-completa",
+              "nombre": "Completa",
+              "precio": 17500,
+              "disponible": true
+            },
+            {
+              "id": "hamburguesas-gratinada",
+              "nombre": "Gratinada",
+              "precio": 15000,
+              "disponible": true
+            },
+            {
+              "id": "hamburguesas-bacon-burger",
+              "nombre": "Bacon Burger",
+              "precio": 16500,
+              "disponible": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
