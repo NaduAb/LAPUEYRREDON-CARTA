@@ -55,7 +55,10 @@ Configuración del servicio, creado a partir de este repositorio de GitHub:
 | Start command | `node server.js` |
 | Healthcheck path | `/api/salud` |
 | Réplicas | 1 (los pedidos en vivo se manejan en un solo proceso) |
-| Dominio | Generar uno en la sección de red del servicio, o conectar uno propio |
+| Región | US East, la más cercana a Santa Fe |
+| Serverless | Desactivado |
+| Backups del volumen | Diario, en la pestaña Backups del servicio |
+| Dominio | Settings → Networking → Public Networking → Generate Domain, o + Custom Domain |
 
 Si falta la contraseña o el volumen, el servidor no arranca y lo explica en los logs. `PORT` y la ubicación del volumen las define Railway: no hay que cargarlas.
 
