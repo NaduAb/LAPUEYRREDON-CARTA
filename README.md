@@ -38,7 +38,30 @@ public/              Páginas (carta, admin, barra), estilos y dibujos
 data/carta.json      Productos, precios y secciones (se editan desde /admin)
 data/pedidos.json    Pedidos recibidos (no se sube)
 data/ajustes.json    Pedidos activados/desactivados (no se sube)
+data/sesiones.json   Sesiones abiertas del panel y la caja (no se sube)
 config.json          Contraseña (no se sube; ver config.example.json)
 ```
 
 El puerto se puede cambiar con la variable de entorno `PORT` (por defecto 8080).
+
+## Publicar en Railway
+
+Configuración del servicio, creado a partir de este repositorio de GitHub:
+
+| Ajuste | Valor |
+|---|---|
+| Variable `ADMIN_PASSWORD` | Una contraseña larga, distinta de la de la compu |
+| Volumen | Montado en `/data` |
+| Start command | `node server.js` |
+| Healthcheck path | `/api/salud` |
+| Réplicas | 1 (los pedidos en vivo se manejan en un solo proceso) |
+| Dominio | Generar uno en la sección de red del servicio, o conectar uno propio |
+
+Si falta la contraseña o el volumen, el servidor no arranca y lo explica en los logs. `PORT` y la ubicación del volumen las define Railway: no hay que cargarlas.
+
+### Para tener en cuenta
+
+- **La carta que vale es la del volumen.** `data/carta.json` solo se copia en el primer arranque. Después, los precios se cambian desde `/admin`; editar el archivo en GitHub no los modifica.
+- **Actualizar con el bar cerrado.** Cada actualización corta el servicio unos segundos. La caja se reconecta sola y no pide la contraseña, pero hay que volver a tocar "Activar sonido" y abrir la ventana flotante.
+- **Cambiar `ADMIN_PASSWORD` cierra todas las sesiones** abiertas del panel y de la caja.
+- **Imprimir los QR recién con la dirección definitiva**, porque la llevan adentro.

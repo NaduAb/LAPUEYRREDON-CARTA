@@ -4,6 +4,7 @@ config.json
 # Datos que cambian mientras el bar funciona
 data/pedidos.json
 data/ajustes.json
+data/sesiones.json
 data/*.backup.json
 data/*.tmp
 

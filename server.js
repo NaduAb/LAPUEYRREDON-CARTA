@@ -7,17 +7,33 @@ const crypto = require("node:crypto");
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, "public");
-// En el hosting, DATA_DIR apunta al disco permanente (ej.: /data). En la compu, a la carpeta data/.
-const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
+// En Railway los datos van al volumen (Railway avisa dónde está montado). En la compu, a la carpeta data/.
+// DATA_DIR permite elegir otra carpeta a mano.
+const EN_RAILWAY = Boolean(process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_PROJECT_ID);
+const DISCO = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+const DATA_DIR = DISCO ? path.resolve(DISCO) : path.join(ROOT, "data");
 const CARTA_INICIAL = path.join(ROOT, "data", "carta.json"); // la carta que viene en el repositorio
 const CARTA_FILE = path.join(DATA_DIR, "carta.json");
 const CARTA_BACKUP = path.join(DATA_DIR, "carta.backup.json");
 const PEDIDOS_FILE = path.join(DATA_DIR, "pedidos.json");
 const AJUSTES_FILE = path.join(DATA_DIR, "ajustes.json");
+const SESIONES_FILE = path.join(DATA_DIR, "sesiones.json");
 const CONFIG = path.join(ROOT, "config.json");
 const PORT = Number(process.env.PORT) || 8080;
 const SESION_DIAS = 7;
 const MAX_PEDIDOS_GUARDADOS = 5000;
+
+// ---------- Controles antes de arrancar en Railway ----------
+// Sin estas dos cosas parecería funcionar, pero cada actualización borraría precios y pedidos o cambiaría la contraseña.
+if (EN_RAILWAY) {
+  const faltan = [];
+  if (!process.env.ADMIN_PASSWORD) faltan.push("la variable ADMIN_PASSWORD con la contraseña del panel");
+  if (!DISCO) faltan.push("un volumen conectado al servicio, montado en /data");
+  if (faltan.length) {
+    console.error("No se puede arrancar. Falta configurar en Railway: " + faltan.join(" y ") + ". Ver README.md.");
+    process.exit(1);
+  }
+}
 
 // ---------- Utilidades de archivos ----------
 function leerJSON(file, porDefecto) {
@@ -114,17 +130,23 @@ function buscarItem(id) {
 }
 
 // ---------- Sesiones ----------
-const sesiones = new Map(); // token -> vence (ms)
+// Se guardan en disco para que la caja no tenga que entrar de nuevo cada vez que se actualiza el servidor.
+// Se guarda una huella hecha con la contraseña, no el token: si cambia la contraseña, las sesiones viejas dejan de valer.
+const huella = (token) => crypto.createHmac("sha256", String(PASSWORD)).update(String(token)).digest("hex");
+const sesiones = new Map(leerJSON(SESIONES_FILE, [])); // huella del token -> vence (ms)
+const guardarSesiones = () => escribirJSON(SESIONES_FILE, [...sesiones]);
 function crearSesion() {
   const token = crypto.randomBytes(24).toString("hex");
-  sesiones.set(token, Date.now() + SESION_DIAS * 24 * 3600e3);
+  sesiones.set(huella(token), Date.now() + SESION_DIAS * 24 * 3600e3);
+  guardarSesiones();
   return token;
 }
+function cerrarSesion(token) {
+  if (sesiones.delete(huella(token))) guardarSesiones();
+}
 function tokenValido(token) {
-  const vence = sesiones.get(token);
-  if (!vence) return false;
-  if (vence < Date.now()) { sesiones.delete(token); return false; }
-  return true;
+  const vence = sesiones.get(huella(token));
+  return Boolean(vence) && vence > Date.now();
 }
 const tokenDe = (req) => (req.headers.authorization || "").replace(/^Bearer /, "");
 const autorizado = (req) => tokenValido(tokenDe(req));
@@ -144,14 +166,20 @@ function ipCliente(req) {
   return req.socket.remoteAddress || "?";
 }
 
-// ---------- Límite de pedidos por dispositivo ----------
-const envios = new Map(); // ip -> [timestamps]
-function demasiadosPedidos(ip) {
+// ---------- Límite de pedidos ----------
+// Todos los celulares en el WiFi del bar salen a internet con la misma IP: el límite fino va por mesa
+// y el de la IP es amplio, solo para frenar un abuso.
+const MAX_POR_MESA = 5; // por minuto
+const MAX_POR_IP = 60; // por minuto
+const envios = new Map(); // clave -> [timestamps]
+function demasiadosPedidos(ip, mesa) {
   const ahora = Date.now();
-  const lista = (envios.get(ip) || []).filter((t) => ahora - t < 60e3);
-  envios.set(ip, lista);
-  if (lista.length >= 5) return true;
-  lista.push(ahora);
+  const recientes = (clave) => (envios.get(clave) || []).filter((t) => ahora - t < 60e3);
+  const deMesa = recientes(ip + "|" + mesa);
+  const deIp = recientes(ip);
+  if (deMesa.length >= MAX_POR_MESA || deIp.length >= MAX_POR_IP) return true;
+  envios.set(ip + "|" + mesa, [...deMesa, ahora]);
+  envios.set(ip, [...deIp, ahora]);
   return false;
 }
 
@@ -174,9 +202,11 @@ function registrarFallo(ip) {
 // Limpieza periódica de los registros en memoria
 setInterval(() => {
   const ahora = Date.now();
-  for (const [ip, l] of envios) if (!l.some((t) => ahora - t < 60e3)) envios.delete(ip);
+  for (const [clave, l] of envios) if (!l.some((t) => ahora - t < 60e3)) envios.delete(clave);
   for (const [ip, f] of fallos) if (ahora - f.desde > VENTANA_FALLOS) fallos.delete(ip);
-  for (const [t, vence] of sesiones) if (vence < ahora) sesiones.delete(t);
+  const antes = sesiones.size;
+  for (const [h, vence] of sesiones) if (vence < ahora) sesiones.delete(h);
+  if (sesiones.size !== antes) guardarSesiones();
 }, 10 * 60e3).unref();
 
 // ---------- Pantalla de la barra en tiempo real (Server-Sent Events) ----------
@@ -280,7 +310,7 @@ async function rutas(req, res, url) {
   }
   if (pathname === "/api/salud" && m === "GET") return json(res, 200, { ok: true });
   if (pathname === "/api/logout" && m === "POST") {
-    sesiones.delete(tokenDe(req));
+    cerrarSesion(tokenDe(req));
     return json(res, 200, { ok: true });
   }
   if (pathname === "/api/sesion" && m === "GET") {
@@ -304,12 +334,12 @@ async function rutas(req, res, url) {
     if (!ajustes.pedidosActivos) {
       return json(res, 403, { error: "Los pedidos desde la mesa están desactivados en este momento. Pedile a un mozo." });
     }
-    if (demasiadosPedidos(ipCliente(req))) {
-      return json(res, 429, { error: "Mandaste varios pedidos seguidos. Esperá un momento o llamá a un mozo." });
-    }
     const body = await leerCuerpo(req);
     const mesa = Number(body.mesa);
     if (!Number.isInteger(mesa) || mesa < 1 || mesa > 999) falla("Escribí un número de mesa válido.");
+    if (demasiadosPedidos(ipCliente(req), mesa)) {
+      return json(res, 429, { error: "Mandaste varios pedidos seguidos. Esperá un momento o llamá a un mozo." });
+    }
     const lineas = lista(body.items);
     if (!lineas.length) falla("El pedido está vacío.");
     if (lineas.length > 40) falla("El pedido tiene demasiados productos distintos.");
@@ -406,3 +436,15 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log(`Pantalla de barra:  http://localhost:${PORT}/barra`);
   ips.forEach((ip) => console.log(`En la red local:    http://${ip}:${PORT}`));
 });
+
+// ---------- Apagado prolijo ----------
+// Railway manda SIGTERM en cada actualización. Los datos ya están en disco; se cierran las conexiones y se sale.
+function apagar() {
+  console.log("Apagando el servidor…");
+  server.close(() => process.exit(0));
+  for (const res of pantallas) res.end();
+  server.closeIdleConnections?.();
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on("SIGTERM", apagar);
+process.on("SIGINT", apagar);

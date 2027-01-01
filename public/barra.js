@@ -92,7 +92,9 @@
     el.textContent = texto;
   }
 
+  let reintento;
   function conectar() {
+    clearTimeout(reintento);
     fuente?.close();
     estadoConexion("", "Conectando…");
     fuente = new EventSource("/api/pedidos/stream?token=" + encodeURIComponent(token));
@@ -100,8 +102,14 @@
       estadoConexion("ok", "Conectado");
       recibir(JSON.parse(e.data));
     });
+    const estaFuente = fuente;
     fuente.onerror = async () => {
       estadoConexion("mal", "Reconectando…");
+      // Mientras el servidor se actualiza, el hosting responde con error y el navegador deja de reintentar solo.
+      if (estaFuente.readyState === EventSource.CLOSED) {
+        clearTimeout(reintento);
+        reintento = setTimeout(() => { if (fuente === estaFuente && token) conectar(); }, 3000);
+      }
       try {
         await api("GET", "/api/sesion");
       } catch (err) {
