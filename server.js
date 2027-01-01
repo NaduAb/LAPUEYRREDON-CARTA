@@ -4,7 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { crearPDF } = require("./lib/qr-pdf.js");
+const { pdfMesas, pdfCarta } = require("./lib/qr-pdf.js");
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, "public");
@@ -445,9 +445,10 @@ async function rutas(req, res, url) {
     if (pathname === "/api/mesas/pdf" && m === "POST") {
       const body = await leerCuerpo(req);
       const urlQR = limpiarDireccion(body.url);
-      const elegidas = body.codigos === undefined ? mesas : mesas.filter((x) => lista(body.codigos).includes(x.codigo));
-      if (!elegidas.length) falla("No hay mesas para imprimir.");
-      const pdf = crearPDF(elegidas, (x) => `${urlQR}/?m=${x.codigo}`);
+      // soloCarta: un QR sin código de mesa, que muestra la carta sin botones para pedir
+      const elegidas = body.soloCarta ? [] : body.codigos === undefined ? mesas : mesas.filter((x) => lista(body.codigos).includes(x.codigo));
+      if (!body.soloCarta && !elegidas.length) falla("No hay mesas para imprimir.");
+      const pdf = body.soloCarta ? pdfCarta(urlQR + "/") : pdfMesas(elegidas, (x) => `${urlQR}/?m=${x.codigo}`);
       if (ajustes.urlQR !== urlQR) {
         ajustes = { ...ajustes, urlQR };
         escribirJSON(AJUSTES_FILE, ajustes);

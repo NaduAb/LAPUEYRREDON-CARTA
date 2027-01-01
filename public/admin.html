@@ -71,14 +71,15 @@
             <input type="number" id="mesa-hasta" min="1" max="999" inputmode="numeric" required /></label>
           <button class="btn btn--claro" type="submit">Agregar mesas</button>
         </form>
-        <div id="mesas-imprimir" hidden>
+        <div id="mesas-imprimir">
           <label class="campo"><span>Dirección que va adentro de los QR</span>
             <input type="url" id="url-qr" autocomplete="off" /></label>
           <p class="mesas__aviso" id="url-aviso" hidden></p>
           <div class="copias__botones mesas__pdf">
-            <button class="btn btn--principal" type="button" data-pdf="todas">Descargar PDF de todas</button>
+            <button class="btn btn--principal" type="button" data-pdf="todas" id="btn-pdf-mesas" hidden>QR de todas las mesas</button>
+            <button class="btn btn--claro" type="button" data-pdf="carta">QR solo para ver la carta</button>
           </div>
-          <p class="ajustes__ayuda">Una página por mesa: 10 × 15 cm, CMYK, 3 mm de sangrado y marcas de corte.</p>
+          <p class="ajustes__ayuda">PDF para imprenta: 10 × 15 cm, CMYK, 3 mm de sangrado y marcas de corte. Con el QR solo para ver la carta no se puede pedir, así que el mismo sirve para todo el bar.</p>
         </div>
         <div id="lista-mesas"></div>
         <button class="btn-borrar" type="button" id="btn-borrar-mesas" hidden>Eliminar todas las mesas</button>

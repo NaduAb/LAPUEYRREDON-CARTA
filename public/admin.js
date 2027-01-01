@@ -138,7 +138,7 @@
       ? `${mesas.length} ${mesas.length === 1 ? "mesa cargada" : "mesas cargadas"}`
       : "Todavía no hay mesas: sin ellas nadie puede pedir";
     $("zonas").innerHTML = zonas.filter(Boolean).map((z) => `<option value="${esc(z)}"></option>`).join("");
-    $("mesas-imprimir").hidden = $("btn-borrar-mesas").hidden = !mesas.length;
+    $("btn-pdf-mesas").hidden = $("btn-borrar-mesas").hidden = !mesas.length;
     $("lista-mesas").innerHTML = zonas.map((z) => {
       const deZona = mesas.filter((m) => m.zona === z);
       return `
@@ -187,12 +187,12 @@
     } catch (err) { errorPanel(err); }
   });
 
-  async function descargarPDF(elegidas, nombre) {
+  async function descargarPDF(datos, nombre) {
     try {
       const r = await fetch("/api/mesas/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ url: $("url-qr").value, codigos: elegidas.map((m) => m.codigo) }),
+        body: JSON.stringify({ url: $("url-qr").value, ...datos }),
       });
       if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error), { status: r.status });
       bajarArchivo(await r.blob(), `qr-${nombre}.pdf`);
@@ -203,10 +203,12 @@
     const pdf = e.target.closest("[data-pdf]");
     if (pdf) {
       const { zona, codigo } = pdf.dataset;
-      if (pdf.dataset.pdf === "todas") return descargarPDF(mesas, "mesas");
-      if (pdf.dataset.pdf === "zona") return descargarPDF(mesas.filter((m) => m.zona === zona), normal(zona || "sin zona").replace(/[^a-z0-9]+/g, "-"));
+      const deMesas = (elegidas) => ({ codigos: elegidas.map((m) => m.codigo) });
+      if (pdf.dataset.pdf === "carta") return descargarPDF({ soloCarta: true }, "carta");
+      if (pdf.dataset.pdf === "todas") return descargarPDF(deMesas(mesas), "mesas");
+      if (pdf.dataset.pdf === "zona") return descargarPDF(deMesas(mesas.filter((m) => m.zona === zona)), normal(zona || "sin zona").replace(/[^a-z0-9]+/g, "-"));
       const una = mesas.filter((m) => m.codigo === codigo);
-      return descargarPDF(una, normal(nombreMesa(una[0])).replace(/[^a-z0-9]+/g, "-"));
+      return descargarPDF(deMesas(una), normal(nombreMesa(una[0])).replace(/[^a-z0-9]+/g, "-"));
     }
     const b = e.target.closest("[data-mesa]");
     if (!b) return;

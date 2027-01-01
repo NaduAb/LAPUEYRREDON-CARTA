@@ -54,6 +54,8 @@ En `/admin`, sección **Mesas y QR**:
 2. Escribir la dirección definitiva de la carta, que queda fija dentro de cada QR.
 3. Descargar el PDF: una página por mesa, 100 × 150 mm, CMYK, vectorial, 3 mm de sangrado, marcas de corte y QR en negro 100%.
 
+**QR solo para ver la carta** baja la misma pieza sin código de mesa: muestra la carta sin botones para pedir y es igual para todo el bar.
+
 Cada mesa tiene un código propio al azar. Si un QR se usa mal, **Cambiar código** lo anula y hay que reimprimir solo ese. Los códigos están en `data/mesas.json`: si se pierde, los QR impresos dejan de funcionar, por eso se incluyen en **Descargar copia**.
 
 ## Copias de seguridad
