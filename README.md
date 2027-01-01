@@ -4,6 +4,7 @@ Carta digital de **La Pueyrredón** (bar de plaza, Alberdi 3462, Santa Fe), con:
 
 - **Carta pública** para el celular de los clientes.
 - **Pedidos desde la mesa**: el cliente escanea el QR de su mesa, arma el pedido y lo envía. Sin el QR, la carta es solo para mirar.
+- **Llamar al mozo y pedir la cuenta** (con la forma de pago) desde el mismo QR de la mesa.
 - **Pantalla de la caja** (`/barra`): la cajera recibe cada pedido al instante, con sonido, para adicionarlo a la mesa en el sistema de caja. Tiene ventana flotante (Picture-in-Picture) para dejarla encima de otros programas.
 - **Panel de admin** (`/admin`): cambiar precios, descripciones y disponibilidad de cada producto, y activar o desactivar los pedidos desde la mesa.
 

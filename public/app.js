@@ -172,6 +172,8 @@ function itemHTML(i, c, pedible) {
 const Pedido = (() => {
   const K_CARRITO = "pueyCarrito";
   const K_ACTUAL = "pueyPedido";
+  const K_AVISOS = "pueyAvisos";
+  const PAGOS = ["Efectivo", "Tarjeta", "Transferencia"];
   const FINALES = ["cargado", "cancelado"];
   const ESTADOS = {
     nuevo: { corto: "Enviado", titulo: "Pedido enviado", texto: (m) => `Ya le llegó a la caja para la ${m}. En un momento lo confirman.` },
@@ -187,6 +189,8 @@ const Pedido = (() => {
   let vista = null; // null | "carrito" | "estado"
   let consultaTimer = null;
   let enviando = false;
+  let avisos = {}; // mozo / cuenta -> {id, codigo, estado, pago}
+  let avisosTimer = null;
   let ultimoFoco = null;
 
   const leer = (k) => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } };
@@ -211,12 +215,14 @@ const Pedido = (() => {
     document.querySelectorAll("[data-ctrl]").forEach((el) => pintarControl(el.dataset.ctrl));
     pintarBarra();
     if (actual && !FINALES.includes(actual.estado)) consultarEstado();
+    avisos = Object.fromEntries(Object.entries(leer(K_AVISOS) || {}).filter(([, a]) => a.mesa === mesa?.codigo)); // si cambió de mesa, no valen
+    consultarAvisos();
   }
 
   function crearInterfaz() {
     const barra = document.createElement("div");
     barra.className = "pedido-barra";
-    barra.innerHTML = `<button type="button" class="pedido-barra__btn" id="pedido-btn"></button>`;
+    barra.innerHTML = `<button type="button" class="pedido-barra__btn" id="pedido-btn"></button>${activo ? `<button type="button" class="pedido-barra__mozo" id="mozo-btn">Mozo<br>o cuenta</button>` : ""}`;
     document.body.appendChild(barra);
 
     const hoja = document.createElement("div");
@@ -238,6 +244,7 @@ const Pedido = (() => {
       if (cantidadTotal()) abrir("carrito");
       else if (actual) abrir("estado");
     });
+    $("mozo-btn")?.addEventListener("click", () => abrir("ayuda"));
     $("carta").addEventListener("click", (e) => {
       const b = e.target.closest("[data-accion]");
       if (b && (b.dataset.accion === "mas" || b.dataset.accion === "menos")) cambiar(b.dataset.id, b.dataset.accion === "mas" ? 1 : -1);
@@ -250,6 +257,7 @@ const Pedido = (() => {
       if (a === "cerrar" || a === "seguir") cerrar();
       else if (a === "mas" || a === "menos") cambiar(b.dataset.id, a === "mas" ? 1 : -1);
       else if (a === "enviar") enviar();
+      else if (a === "aviso") avisar(b.dataset.tipo, b.dataset.pago);
       else if (a === "otro") { actual = FINALES.includes(actual?.estado) ? null : actual; guardarActual(); cerrar(); pintarBarra(); }
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && vista) cerrar(); });
@@ -321,6 +329,7 @@ const Pedido = (() => {
   function pintarHoja() {
     const cuerpo = $("hoja-cuerpo");
     const pie = $("hoja-pie");
+    if (vista === "ayuda") return pintarAyuda(cuerpo, pie);
     if (vista === "carrito") {
       $("hoja-titulo").textContent = "Tu pedido";
       const lineas = [...carrito].map(([id, q]) => ({ ...productos.get(id), q }));
@@ -370,6 +379,81 @@ const Pedido = (() => {
         </div>`;
       pie.innerHTML = `<button type="button" class="btn-hoja btn-hoja--oscuro" data-accion="otro">${FINALES.includes(actual.estado) ? "Pedir algo más" : "Volver a la carta"}</button>`;
     }
+  }
+
+  // ---------- Llamar al mozo / pedir la cuenta ----------
+  function pintarAyuda(cuerpo, pie) {
+    $("hoja-titulo").textContent = nombreMesa(mesa);
+    const bloque = (tipo, titulo, botones) => {
+      const a = avisos[tipo];
+      const texto = a && {
+        nuevo: tipo === "mozo" ? "Avisado. Enseguida se acercan a tu mesa." : `Cuenta pedida (${a.pago}). Enseguida te la llevan.`,
+        cargado: "La caja ya le avisó al mozo. Está en camino.",
+        cancelado: "No pudimos tomar el aviso. Probá de nuevo o acercate a la caja.",
+      }[a.estado];
+      return `
+        <section class="ayuda">
+          <h3 class="ayuda__titulo">${titulo}</h3>
+          ${texto ? `<p class="ayuda__estado" role="status">${esc(texto)}</p>` : ""}
+          ${a?.estado === "nuevo" ? "" : botones}
+        </section>`;
+    };
+    const boton = (tipo, txt, pago = "") =>
+      `<button type="button" class="btn-hoja btn-hoja--oscuro" data-accion="aviso" data-tipo="${tipo}" data-pago="${pago}">${txt}</button>`;
+    cuerpo.innerHTML =
+      bloque("mozo", "¿Necesitás un mozo?", boton("mozo", "Llamar al mozo")) +
+      bloque("cuenta", "¿Querés la cuenta?", `
+        ${cantidadTotal() ? `<p class="ayuda__nota">Ojo: tenés productos elegidos sin enviar.</p>` : ""}
+        <p class="ayuda__nota">Decinos cómo vas a pagar y la pedimos.</p>
+        <div class="ayuda__pagos">${PAGOS.map((p) => boton("cuenta", p, p)).join("")}</div>`) +
+      `<p class="hoja__error" id="aviso-error" role="alert"></p>`;
+    pie.innerHTML = `<button type="button" class="btn-hoja btn-hoja--texto" data-accion="seguir">Volver a la carta</button>`;
+  }
+
+  async function avisar(tipo, pago) {
+    if (enviando) return;
+    enviando = true;
+    document.querySelectorAll('[data-accion="aviso"]').forEach((b) => (b.disabled = true));
+    let error = "";
+    try {
+      const r = await fetch("/api/avisos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo: mesa.codigo, tipo, pago }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No se pudo avisar. Probá de nuevo.");
+      avisos[tipo] = { ...d, pago, mesa: mesa.codigo };
+      sessionStorage.setItem(K_AVISOS, JSON.stringify(avisos));
+      consultarAvisos();
+    } catch (e) {
+      error = e.message === "Failed to fetch" ? "No hay conexión. Revisá internet e intentá de nuevo." : e.message;
+    } finally {
+      enviando = false;
+    }
+    if (vista === "ayuda") { pintarHoja(); $("aviso-error").textContent = error; }
+  }
+
+  function consultarAvisos() {
+    clearTimeout(avisosTimer);
+    const abiertos = Object.entries(avisos).filter(([, a]) => a.estado === "nuevo");
+    if (!abiertos.length) return;
+    avisosTimer = setTimeout(async () => {
+      let cambio = false;
+      for (const [tipo, a] of abiertos) {
+        try {
+          const r = await fetch(`/api/pedidos/${a.id}?c=${a.codigo}`, { cache: "no-store" });
+          if (r.status === 404) { delete avisos[tipo]; cambio = true; continue; }
+          const d = await r.json();
+          if (d.estado && d.estado !== a.estado) { a.estado = d.estado; cambio = true; }
+        } catch {}
+      }
+      if (cambio) {
+        sessionStorage.setItem(K_AVISOS, JSON.stringify(avisos));
+        if (vista === "ayuda" && !enviando) pintarHoja();
+      }
+      consultarAvisos();
+    }, 5000);
   }
 
   // ---------- Enviar ----------

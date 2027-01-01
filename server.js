@@ -306,7 +306,9 @@ const pantallas = new Set();
 const ESTADOS = ["nuevo", "cargado", "cancelado"]; // cargado = la cajera ya lo adicionó a la mesa
 const ESTADOS_VIEJOS = { preparando: "cargado", entregado: "cargado" }; // por si queda abierta una pantalla vieja
 const ARRANQUE = crypto.randomBytes(4).toString("hex"); // cambia en cada reinicio: la pantalla se recarga sola
-const sinCodigo = ({ codigo, ...p }) => p;
+const AVISOS = ["mozo", "cuenta"];
+const PAGOS = ["Efectivo", "Tarjeta", "Transferencia"];
+const sinCodigo = ({ codigo, codigoMesa, ...p }) => p;
 
 function pedidosParaBarra() {
   const desde = Date.now() - 12 * 3600e3;
@@ -551,6 +553,36 @@ async function rutas(req, res, url) {
     guardarPedidos();
     avisarPantallas();
     return json(res, 201, { id: pedido.id, codigo: pedido.codigo, numero: pedido.numero, mesa: pedido.mesa, zona: pedido.zona, estado: pedido.estado });
+  }
+
+  // Avisos desde la mesa: llamar al mozo o pedir la cuenta. Viajan como los pedidos, con "tipo" y sin número ni productos.
+  if (pathname === "/api/avisos" && m === "POST") {
+    if (!ajustes.pedidosActivos) return json(res, 403, { error: "Los avisos desde la mesa están desactivados en este momento." });
+    const body = await leerCuerpo(req);
+    const mesa = buscarMesa(body.codigo);
+    if (!mesa) return json(res, 403, { error: "Para avisar, escaneá el QR de tu mesa." });
+    if (!AVISOS.includes(body.tipo)) falla("Aviso inválido.");
+    const pago = body.tipo === "cuenta" ? body.pago : "";
+    if (body.tipo === "cuenta" && !PAGOS.includes(pago)) falla("Elegí cómo vas a pagar.");
+    // Si ya hay uno igual esperando, no se repite en la caja
+    let aviso = pedidos.find((p) => p.estado === "nuevo" && p.tipo === body.tipo && p.codigoMesa === mesa.codigo);
+    if (!aviso) {
+      if (demasiadosPedidos(ipCliente(req), mesa.codigo)) {
+        return json(res, 429, { error: "Mandaste varios avisos seguidos. Esperá un momento." });
+      }
+      const ahora = new Date().toISOString();
+      aviso = {
+        id: crypto.randomUUID(), codigo: crypto.randomBytes(8).toString("hex"), codigoMesa: mesa.codigo,
+        tipo: body.tipo, pago, mesa: mesa.numero, zona: mesa.zona, items: [], nota: "", total: 0,
+        estado: "nuevo", creado: ahora, actualizado: ahora,
+      };
+      pedidos.push(aviso);
+    } else if (aviso.pago !== pago) {
+      aviso.pago = pago; // cambió de idea sobre cómo pagar
+    }
+    guardarPedidos();
+    avisarPantallas();
+    return json(res, 201, { id: aviso.id, codigo: aviso.codigo, estado: aviso.estado });
   }
 
   // Pedidos: la barra escucha en tiempo real

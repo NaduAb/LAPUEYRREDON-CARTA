@@ -177,17 +177,21 @@
   });
 
   // ---------- Dibujar ----------
+  // Llamar al mozo o pedir la cuenta: no tiene productos ni hay nada que adicionar
+  const AVISOS = { mozo: "Llama al mozo", cuenta: "Pide la cuenta" };
   function tarjeta(p) {
+    const aviso = AVISOS[p.tipo];
     const abierto = p.estado === "nuevo";
     const min = minutosDesde(p.creado);
     const clases = ["tarjeta", "tarjeta--" + p.estado];
+    if (aviso) clases.push("tarjeta--aviso");
     if (recien.has(p.id)) clases.push("tarjeta--recien");
     if (abierto && min >= DEMORA_MIN) clases.push("tarjeta--demorado");
     const deshacer = `<button type="button" class="tarjeta__link" data-accion="estado" data-id="${p.id}" data-estado="nuevo">Deshacer</button>`;
     const boton = {
-      nuevo: `<button type="button" class="tarjeta__btn" data-accion="estado" data-id="${p.id}" data-estado="cargado">Listo, ya lo adicioné</button>
-              <button type="button" class="tarjeta__link" data-accion="estado" data-id="${p.id}" data-estado="cancelado">Cancelar pedido</button>`,
-      cargado: `<div class="tarjeta__pie"><span class="tarjeta__etiqueta tarjeta__etiqueta--ok">Adicionado ${hora(p.actualizado)}</span>${deshacer}</div>`,
+      nuevo: `<button type="button" class="tarjeta__btn" data-accion="estado" data-id="${p.id}" data-estado="cargado">${aviso ? "Listo, ya le avisé al mozo" : "Listo, ya lo adicioné"}</button>
+              <button type="button" class="tarjeta__link" data-accion="estado" data-id="${p.id}" data-estado="cancelado">${aviso ? "Descartar aviso" : "Cancelar pedido"}</button>`,
+      cargado: `<div class="tarjeta__pie"><span class="tarjeta__etiqueta tarjeta__etiqueta--ok">${aviso ? "Avisado" : "Adicionado"} ${hora(p.actualizado)}</span>${deshacer}</div>`,
       cancelado: `<div class="tarjeta__pie"><span class="tarjeta__etiqueta">Cancelado</span>${deshacer}</div>`,
     }[p.estado] || "";
     return `
@@ -196,10 +200,11 @@
           <h3 class="tarjeta__mesa">Mesa ${esc(p.mesa)}${p.zona ? `<span class="tarjeta__zona">${esc(p.zona)}</span>` : ""}</h3>
           <span class="tarjeta__hora">${hora(p.creado)}${abierto ? `<br><span class="tarjeta__hace">${min < 1 ? "recién" : `hace ${min} min`}</span>` : ""}</span>
         </div>
+        ${aviso ? `<p class="tarjeta__aviso">${aviso}${p.pago ? `<span>Paga con ${esc(p.pago.toLowerCase())}</span>` : ""}</p>` : `
         <p class="tarjeta__num">Pedido #${p.numero}</p>
         <ul class="tarjeta__items">${p.items.map((i) => `<li><strong>${i.cantidad}×</strong> ${esc(i.nombre)}</li>`).join("")}</ul>
         ${p.nota ? `<p class="tarjeta__nota">${esc(p.nota)}</p>` : ""}
-        <p class="tarjeta__total">Total ${plata(p.total)}</p>
+        <p class="tarjeta__total">Total ${plata(p.total)}</p>`}
         ${boton}
       </article>`;
   }
@@ -214,18 +219,18 @@
 
   function pintar() {
     const col = columnas();
-    const vacio = { nuevo: "No hay pedidos para adicionar.", cerrado: "Todavía no adicionaste pedidos hoy." };
-    const titulos = { nuevo: "Para adicionar", cerrado: "Ya adicionados" };
+    const vacio = { nuevo: "No hay nada para atender.", cerrado: "Todavía no atendiste nada hoy." };
+    const titulos = { nuevo: "Para atender", cerrado: "Ya atendidos" };
     for (const k of Object.keys(col)) {
       $("t-" + k).textContent = `${titulos[k]} (${col[k].length})`;
       $("l-" + k).innerHTML = col[k].length ? col[k].map(tarjeta).join("") : `<p class="vacia">${vacio[k]}</p>`;
     }
     const n = col.nuevo.length;
     const res = $("resumen");
-    res.textContent = n === 0 ? "Nada para adicionar" : n === 1 ? "1 pedido para adicionar" : `${n} pedidos para adicionar`;
+    res.textContent = n === 0 ? "Nada para atender" : `${n} para atender`;
     res.classList.toggle("resumen-barra--alerta", n > 0);
     $("aviso-off").hidden = pedidosActivos;
-    document.title = n ? `(${n}) ${n === 1 ? "Pedido nuevo" : "Pedidos nuevos"} · La Pueyrredón` : TITULO;
+    document.title = n ? `(${n}) Para atender · La Pueyrredón` : TITULO;
     pintarPip(col);
   }
 
@@ -234,7 +239,7 @@
     const b = e.target.closest('[data-accion="estado"]');
     if (!b) return;
     const ventana = b.ownerDocument.defaultView;
-    if (b.dataset.estado === "cancelado" && !ventana.confirm("¿Cancelar este pedido? El cliente lo va a ver como cancelado.")) return;
+    if (b.dataset.estado === "cancelado" && !ventana.confirm("¿Cancelarlo? El cliente lo va a ver como cancelado.")) return;
     b.disabled = true;
     try {
       await api("PATCH", "/api/pedidos/" + b.dataset.id, { estado: b.dataset.estado });
@@ -289,8 +294,8 @@
     const d = pip.document;
     const n = col.nuevo.length;
     d.body.classList.toggle("pip--alerta", n > 0);
-    d.getElementById("pip-cuenta").textContent = n ? `${n} para adicionar` : "Al día";
-    d.getElementById("pip-lista").innerHTML = n ? col.nuevo.map(tarjeta).join("") : `<p class="vacia">No hay pedidos para adicionar.</p>`;
+    d.getElementById("pip-cuenta").textContent = n ? `${n} para atender` : "Al día";
+    d.getElementById("pip-lista").innerHTML = n ? col.nuevo.map(tarjeta).join("") : `<p class="vacia">No hay nada para atender.</p>`;
   }
 
   // ---------- Reloj: minutos transcurridos y recordatorio ----------

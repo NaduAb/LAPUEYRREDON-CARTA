@@ -124,3 +124,9 @@ body.pip { margin: 0; background: var(--crema); color: var(--vino); font-family:
   .columnas { grid-template-columns: 1fr; }
   .columna__lista { overflow: visible; }
 }
+
+/* ---------- Avisos: llama al mozo / pide la cuenta ---------- */
+.tarjeta--aviso.tarjeta--nuevo { background: var(--verde); }
+.tarjeta__aviso { margin: 10px 0 0; font-size: 20px; font-weight: 700; line-height: 1.2; }
+.tarjeta__aviso span { display: block; margin-top: 2px; font-size: 16px; font-weight: 600; }
+.columna--lateral .tarjeta__aviso, .pip .tarjeta__aviso { font-size: 17px; margin-top: 6px; }

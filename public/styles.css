@@ -220,11 +220,20 @@ body.sin-scroll { overflow: hidden; }
   padding: 18px 16px calc(14px + env(safe-area-inset-bottom));
   background: linear-gradient(rgba(246, 234, 186, 0), var(--crema) 40%);
   pointer-events: none;
+  display: flex; justify-content: center; gap: 10px;
+}
+.pedido-barra[hidden] { display: none; }
+.pedido-barra__mozo {
+  pointer-events: auto;
+  flex: none; min-height: 56px; padding: 0 16px;
+  border: 2px solid var(--vino); border-radius: 28px;
+  background: var(--vino); color: var(--crema-clara);
+  font: 700 15px/1.1 var(--f-texto);
+  cursor: pointer;
 }
 .pedido-barra__btn {
   pointer-events: auto;
-  width: 100%; max-width: 520px;
-  margin: 0 auto;
+  flex: 1; min-width: 0; max-width: 520px;
   min-height: 56px;
   padding: 0 22px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -323,3 +332,11 @@ body.sin-scroll { overflow: hidden; }
   color: rgba(79, 28, 40, .55);
 }
 .pasos li.hecho { border-color: var(--verde); color: var(--vino); }
+
+/* ---------- Llamar al mozo / pedir la cuenta ---------- */
+.ayuda { padding: 14px 0; }
+.ayuda + .ayuda { border-top: 2px dotted var(--vino); }
+.ayuda__titulo { margin: 0 0 10px; font-size: 20px; }
+.ayuda__nota { margin: 0 0 10px; font-size: 16px; }
+.ayuda__estado { margin: 0 0 10px; padding: 12px 14px; border: 2px solid var(--vino); border-radius: 14px; background: var(--verde); font-size: 17px; font-weight: 600; }
+.ayuda__pagos { display: grid; gap: 8px; }
