@@ -287,3 +287,16 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .copia__fecha { margin: 0; font-weight: 700; }
 .btn--claro { background: #fff; }
+
+/* ---------- Mesas y QR ---------- */
+.mesas__form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.mesas__form .campo { flex: 1 1 110px; }
+.mesas__form .mesas__zona { flex: 2 1 200px; }
+.mesas__pdf { margin-top: 12px; }
+.mesas__aviso { margin: 8px 0 0; padding: 10px 12px; border: 2px solid var(--rojo); border-radius: 10px; font-size: 15px; font-weight: 600; }
+.zona__cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 4px; }
+.mesa-fila { border-top: 1px solid rgba(79, 28, 40, .2); }
+.mesa-fila summary { padding: 11px 0; font-weight: 600; cursor: pointer; }
+.mesa-fila__acciones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; }
+a.btn-agregar { display: inline-flex; align-items: center; color: var(--vino); text-decoration: none; }
+#lista-mesas { max-height: 420px; overflow-y: auto; }

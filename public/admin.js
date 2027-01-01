@@ -81,6 +81,7 @@
     actualizarBarra();
     pintarAjustePedidos(data.pedidosActivos);
     pintarCopias();
+    cargarMesas();
   }
 
   // ---------- Pedidos desde la mesa (activar / desactivar) ----------
@@ -88,7 +89,7 @@
     $("toggle-pedidos").checked = on;
     $("toggle-pedidos-txt").textContent = on ? "Activados" : "Desactivados";
     $("pedidos-ayuda").textContent = on
-      ? "Los clientes pueden pedir desde la carta y el pedido llega a la pantalla de la barra."
+      ? "Pueden pedir solo quienes escanean el QR de una mesa. El pedido llega a la pantalla de la caja."
       : "La carta se ve normal, pero sin botones para pedir.";
   }
 
@@ -108,15 +109,112 @@
     }
   });
 
+  // ---------- Mesas y QR ----------
+  let mesas = [];
+  const nombreMesa = (m) => `Mesa ${m.numero}${m.zona ? " · " + m.zona : ""}`;
+  const errorPanel = (e) => {
+    if (e.status === 401) mostrarLogin("Tu sesión venció. Entrá de nuevo.");
+    else toast(e.message || "No se pudo completar.", true);
+  };
+  const bajarArchivo = (blob, nombre) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+
+  async function cargarMesas() {
+    try {
+      const r = await api("GET", "/api/mesas");
+      if (!$("url-qr").value) $("url-qr").value = r.urlQR || location.origin;
+      pintarMesas(r.mesas);
+    } catch (e) { errorPanel(e); }
+  }
+  function pintarMesas(nuevas) {
+    mesas = nuevas;
+    const zonas = [...new Set(mesas.map((m) => m.zona))];
+    $("mesas-resumen").textContent = mesas.length
+      ? `${mesas.length} ${mesas.length === 1 ? "mesa cargada" : "mesas cargadas"}`
+      : "Todavía no hay mesas: sin ellas nadie puede pedir";
+    $("zonas").innerHTML = zonas.filter(Boolean).map((z) => `<option value="${esc(z)}"></option>`).join("");
+    $("mesas-imprimir").hidden = !mesas.length;
+    $("lista-mesas").innerHTML = zonas.map((z) => {
+      const deZona = mesas.filter((m) => m.zona === z);
+      return `
+      <div class="zona">
+        <div class="zona__cab">
+          <h3 class="copias__subtitulo">${esc(z || "Sin zona")} (${deZona.length})</h3>
+          ${zonas.length > 1 ? `<button class="btn-agregar" type="button" data-pdf="zona" data-zona="${esc(z)}">PDF de esta zona</button>` : ""}
+        </div>
+        ${deZona.map((m) => `
+          <details class="mesa-fila">
+            <summary>Mesa ${m.numero}</summary>
+            <div class="mesa-fila__acciones">
+              <a class="btn-agregar" href="/?m=${m.codigo}" target="_blank" rel="noopener">Probar</a>
+              <button class="btn-agregar" type="button" data-pdf="una" data-codigo="${m.codigo}">PDF</button>
+              <button class="btn-agregar" type="button" data-mesa="renovar" data-codigo="${m.codigo}">Cambiar código</button>
+              <button class="btn-borrar" type="button" data-mesa="borrar" data-codigo="${m.codigo}">Eliminar</button>
+            </div>
+          </details>`).join("")}
+      </div>`;
+    }).join("");
+    avisoDireccion();
+  }
+  const direccionProvisoria = () => /(\.railway\.app|localhost|\/\/\d+(\.\d+){3})(:\d+)?(\/|$)/i.test($("url-qr").value.trim());
+  function avisoDireccion() {
+    $("url-aviso").hidden = !direccionProvisoria();
+    $("url-aviso").textContent = "Sirve para probar, pero es una dirección provisoria. Si después usás un dominio propio, conviene esperar para imprimir: la dirección queda fija en el papel.";
+  }
+  $("url-qr").addEventListener("input", avisoDireccion);
+
+  $("form-mesas").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("POST", "/api/mesas", { zona: $("mesa-zona").value, desde: $("mesa-desde").value, hasta: $("mesa-hasta").value });
+      pintarMesas(r.mesas);
+      $("mesa-desde").value = $("mesa-hasta").value = "";
+      toast(r.agregadas === 1 ? "1 mesa agregada." : `${r.agregadas} mesas agregadas.`);
+    } catch (err) { errorPanel(err); }
+  });
+
+  async function descargarPDF(elegidas, nombre) {
+    try {
+      const r = await fetch("/api/mesas/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ url: $("url-qr").value, codigos: elegidas.map((m) => m.codigo) }),
+      });
+      if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error), { status: r.status });
+      bajarArchivo(await r.blob(), `qr-${nombre}.pdf`);
+    } catch (e) { errorPanel(e); }
+  }
+
+  $("mesas").addEventListener("click", async (e) => {
+    const pdf = e.target.closest("[data-pdf]");
+    if (pdf) {
+      const { zona, codigo } = pdf.dataset;
+      if (pdf.dataset.pdf === "todas") return descargarPDF(mesas, "mesas");
+      if (pdf.dataset.pdf === "zona") return descargarPDF(mesas.filter((m) => m.zona === zona), normal(zona || "sin zona").replace(/[^a-z0-9]+/g, "-"));
+      const una = mesas.filter((m) => m.codigo === codigo);
+      return descargarPDF(una, normal(nombreMesa(una[0])).replace(/[^a-z0-9]+/g, "-"));
+    }
+    const b = e.target.closest("[data-mesa]");
+    if (!b) return;
+    const mesa = mesas.find((m) => m.codigo === b.dataset.codigo);
+    const borrar = b.dataset.mesa === "borrar";
+    if (!confirm(`¿${borrar ? "Eliminar" : "Cambiar el código de"} ${nombreMesa(mesa)}?\n\nEl QR que ya esté impreso deja de funcionar${borrar ? "." : " y hay que imprimir uno nuevo."}`)) return;
+    try {
+      const r = await api(borrar ? "DELETE" : "POST", "/api/mesas/" + mesa.codigo + (borrar ? "" : "/renovar"));
+      pintarMesas(r.mesas);
+      toast(borrar ? "Mesa eliminada." : "Código cambiado. Imprimí el QR nuevo.");
+    } catch (err) { errorPanel(err); }
+  });
+
   // ---------- Copias de seguridad ----------
   const fechaHora = (iso) =>
     new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
   const cuantos = (n, uno, varios) => (n ? `${n} ${n === 1 ? uno : varios}` : "");
-
-  function errorCopias(e) {
-    if (e.status === 401) mostrarLogin("Tu sesión venció. Entrá de nuevo.");
-    else toast(e.message || "No se pudo completar.", true);
-  }
 
   async function pintarCopias() {
     if (!$("copias").open) return;
@@ -140,17 +238,17 @@
             </div>`;
           }).join("")
         : `<p class="vacio">Todavía no hay copias. Se crea una sola cada vez que guardás cambios.</p>`;
-    } catch (e) { errorCopias(e); }
+    } catch (e) { errorPanel(e); }
   }
 
   async function restaurar(datos, cual) {
     const aviso = hayCambios() ? "\n\nOjo: tenés cambios sin guardar y se van a perder." : "";
-    if (!confirm(`¿Volver a la carta ${cual}?\n\nCambian precios, descripciones y disponibilidad, y se ve enseguida. La carta actual queda guardada como copia.${aviso}`)) return;
+    if (!confirm(`¿Volver a la carta ${cual}?\n\nCambian precios, descripciones y disponibilidad, y se ve enseguida. La carta actual queda guardada como copia.${datos.mesas?.length ? " También vuelven las mesas del archivo que hoy no estén cargadas, con sus QR." : ""}${aviso}`)) return;
     try {
       await api("POST", "/api/copias/restaurar", { version: estado.version, ...datos });
       await cargar();
       toast("Carta restaurada.");
-    } catch (e) { errorCopias(e); }
+    } catch (e) { errorPanel(e); }
   }
 
   $("copias").addEventListener("toggle", pintarCopias);
@@ -161,12 +259,11 @@
   $("btn-descargar").addEventListener("click", async () => {
     try {
       const copia = await api("GET", "/api/copias/descarga");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }));
-      a.download = `la-pueyrredon-copia-${new Date().toLocaleDateString("sv-SE")}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    } catch (e) { errorCopias(e); }
+      bajarArchivo(
+        new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }),
+        `la-pueyrredon-copia-${new Date().toLocaleDateString("sv-SE")}.json`
+      );
+    } catch (e) { errorPanel(e); }
   });
   $("btn-archivo").addEventListener("click", () => $("archivo-copia").click());
   $("archivo-copia").addEventListener("change", async (e) => {
@@ -176,7 +273,7 @@
     let copia;
     try { copia = JSON.parse(await archivo.text()); } catch {}
     if (copia?.tipo !== "copia-la-pueyrredon" || !copia.carta?.grupos) return toast("Ese archivo no es una copia de la carta.", true);
-    restaurar({ grupos: copia.carta.grupos }, `del archivo "${archivo.name}"`);
+    restaurar({ grupos: copia.carta.grupos, mesas: copia.mesas }, `del archivo "${archivo.name}"`);
   });
 
   $("form-login").addEventListener("submit", async (e) => {

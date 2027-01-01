@@ -4,6 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { crearPDF } = require("./lib/qr-pdf.js");
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, "public");
@@ -16,11 +17,13 @@ const CARTA_INICIAL = path.join(ROOT, "data", "carta.json"); // la carta que vie
 const CARTA_FILE = path.join(DATA_DIR, "carta.json");
 const COPIAS_DIR = path.join(DATA_DIR, "copias"); // versiones anteriores de la carta
 const PEDIDOS_FILE = path.join(DATA_DIR, "pedidos.json");
+const MESAS_FILE = path.join(DATA_DIR, "mesas.json"); // ¡los QR impresos dependen de este archivo!
 const AJUSTES_FILE = path.join(DATA_DIR, "ajustes.json");
 const SESIONES_FILE = path.join(DATA_DIR, "sesiones.json");
 const CONFIG = path.join(ROOT, "config.json");
 const PORT = Number(process.env.PORT) || 8080;
 const SESION_DIAS = 7;
+const MAX_MESAS = 300;
 const MAX_PEDIDOS_GUARDADOS = 5000;
 const COPIAS_RECIENTES = 30; // se guardan las últimas 30 versiones…
 const COPIAS_DIAS = 30; // …y además la última de cada uno de los últimos 30 días con cambios
@@ -69,6 +72,7 @@ if (!fs.existsSync(CARTA_FILE)) {
 // ---------- Datos en memoria ----------
 let carta = JSON.parse(fs.readFileSync(CARTA_FILE, "utf8"));
 let ajustes = { pedidosActivos: true, ...leerJSON(AJUSTES_FILE, {}) };
+let mesas = leerJSON(MESAS_FILE, []); // [{ codigo, numero, zona }]
 let pedidos = leerJSON(PEDIDOS_FILE, []);
 let ultimoNumero = pedidos.reduce((m, p) => Math.max(m, p.numero || 0), 0);
 
@@ -172,6 +176,51 @@ function buscarItem(id) {
   return null;
 }
 
+// ---------- Mesas ----------
+// Cada mesa tiene un código al azar que va en su QR (/?m=CODIGO). Sin ese código no se puede pedir.
+const LETRAS_CODIGO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin I, L, O, 0 ni 1, que se confunden
+const ES_CODIGO = /^[A-HJKMNP-Z2-9]{8}$/;
+const buscarMesa = (codigo) => mesas.find((x) => x.codigo === codigo);
+const mismaMesa = (a, b) => a.numero === b.numero && slug(a.zona) === slug(b.zona);
+function codigoNuevo() {
+  const c = Array.from({ length: 8 }, () => LETRAS_CODIGO[crypto.randomInt(LETRAS_CODIGO.length)]).join("");
+  return buscarMesa(c) ? codigoNuevo() : c;
+}
+function guardarMesas(nuevas) {
+  nuevas.sort((a, b) => a.zona.localeCompare(b.zona, "es") || a.numero - b.numero);
+  escribirJSON(MESAS_FILE, nuevas);
+  mesas = nuevas;
+}
+function numeroDeMesa(v) {
+  const num = Number(v);
+  if (!Number.isInteger(num) || num < 1 || num > 999) falla("Los números de mesa van de 1 a 999.");
+  return num;
+}
+function limpiarZona(v) {
+  const zona = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
+  if (zona.length > 30) falla("El nombre de la zona es demasiado largo (máx. 30).");
+  return zona;
+}
+// Solo la dirección del sitio, sin lo que venga después de la barra
+function limpiarDireccion(v) {
+  try {
+    const u = new URL(String(v).trim());
+    if (u.protocol === "https:" || u.protocol === "http:") return u.origin;
+  } catch {}
+  falla("Escribí la dirección completa, por ejemplo https://carta.tubar.com.ar");
+}
+// Agrega las mesas de una copia que hoy no estén, con su código original, para que los QR impresos vuelvan a andar
+function recuperarMesas(copia) {
+  const nuevas = [...mesas];
+  for (const x of copia) {
+    if (!x || !ES_CODIGO.test(x.codigo)) falla("Las mesas de esa copia no son válidas.");
+    const mesa = { codigo: x.codigo, numero: numeroDeMesa(x.numero), zona: limpiarZona(x.zona) };
+    if (!nuevas.some((y) => y.codigo === mesa.codigo || mismaMesa(y, mesa))) nuevas.push(mesa);
+  }
+  if (nuevas.length > MAX_MESAS) falla(`Se pueden cargar hasta ${MAX_MESAS} mesas.`);
+  return nuevas;
+}
+
 // ---------- Sesiones ----------
 // Se guardan en disco para que la caja no tenga que entrar de nuevo cada vez que se actualiza el servidor.
 // Se guarda una huella hecha con la contraseña, no el token: si cambia la contraseña, las sesiones viejas dejan de valer.
@@ -215,13 +264,13 @@ function ipCliente(req) {
 const MAX_POR_MESA = 5; // por minuto
 const MAX_POR_IP = 60; // por minuto
 const envios = new Map(); // clave -> [timestamps]
-function demasiadosPedidos(ip, mesa) {
+function demasiadosPedidos(ip, codigo) {
   const ahora = Date.now();
   const recientes = (clave) => (envios.get(clave) || []).filter((t) => ahora - t < 60e3);
-  const deMesa = recientes(ip + "|" + mesa);
+  const deMesa = recientes(ip + "|" + codigo);
   const deIp = recientes(ip);
   if (deMesa.length >= MAX_POR_MESA || deIp.length >= MAX_POR_IP) return true;
-  envios.set(ip + "|" + mesa, [...deMesa, ahora]);
+  envios.set(ip + "|" + codigo, [...deMesa, ahora]);
   envios.set(ip, [...deIp, ahora]);
   return false;
 }
@@ -343,7 +392,7 @@ async function rutas(req, res, url) {
       return json(res, 200, leerCopias().map((c) => ({ version: c.version, fecha: c.actualizado, ...compararConActual(c.grupos) })));
     }
     if (pathname === "/api/copias/descarga" && m === "GET") {
-      return json(res, 200, { tipo: "copia-la-pueyrredon", creada: new Date().toISOString(), carta, ajustes, pedidos: pedidos.map(sinCodigo) });
+      return json(res, 200, { tipo: "copia-la-pueyrredon", creada: new Date().toISOString(), carta, ajustes, mesas, pedidos: pedidos.map(sinCodigo) });
     }
     if (pathname === "/api/copias/restaurar" && m === "POST") {
       const body = await leerCuerpo(req);
@@ -358,8 +407,61 @@ async function rutas(req, res, url) {
       }
       const limpios = limpiarGrupos(grupos);
       if (!productosDe(limpios).size) falla("Esa copia no tiene productos.");
+      const conMesas = body.mesas === undefined ? null : recuperarMesas(lista(body.mesas));
       guardarCarta({ version: carta.version + 1, actualizado: new Date().toISOString(), bar: carta.bar, grupos: limpios });
+      if (conMesas) guardarMesas(conMesas);
       return json(res, 200, { version: carta.version });
+    }
+  }
+
+  // Mesas: el celular pregunta de qué mesa es el QR que escaneó
+  const mMesa = /^\/api\/mesa\/([A-Z0-9]{1,20})$/.exec(pathname);
+  if (mMesa && m === "GET") {
+    const mesa = buscarMesa(mMesa[1]);
+    return mesa ? json(res, 200, { numero: mesa.numero, zona: mesa.zona }) : json(res, 404, { error: "Ese QR ya no es válido." });
+  }
+
+  // Mesas: panel
+  if (pathname === "/api/mesas" || pathname.startsWith("/api/mesas/")) {
+    if (!autorizado(req)) return json(res, 401, { error: "Tu sesión venció. Entrá de nuevo." });
+    const respuesta = () => ({ mesas, urlQR: ajustes.urlQR || "" });
+    if (pathname === "/api/mesas" && m === "GET") return json(res, 200, respuesta());
+    if (pathname === "/api/mesas" && m === "POST") {
+      const body = await leerCuerpo(req);
+      const desde = numeroDeMesa(body.desde), hasta = numeroDeMesa(body.hasta);
+      if (hasta < desde) falla("El segundo número tiene que ser mayor o igual que el primero.");
+      let zona = limpiarZona(body.zona);
+      zona = mesas.find((x) => slug(x.zona) === slug(zona))?.zona ?? zona; // "vereda" se suma a "Vereda"
+      const nuevas = [...mesas];
+      for (let numero = desde; numero <= hasta; numero++) {
+        if (!nuevas.some((x) => mismaMesa(x, { numero, zona }))) nuevas.push({ codigo: codigoNuevo(), numero, zona });
+      }
+      if (nuevas.length > MAX_MESAS) falla(`Se pueden cargar hasta ${MAX_MESAS} mesas.`);
+      const agregadas = nuevas.length - mesas.length;
+      if (!agregadas) falla("Esas mesas ya estaban cargadas.");
+      guardarMesas(nuevas);
+      return json(res, 201, { ...respuesta(), agregadas });
+    }
+    if (pathname === "/api/mesas/pdf" && m === "POST") {
+      const body = await leerCuerpo(req);
+      const urlQR = limpiarDireccion(body.url);
+      const elegidas = body.codigos === undefined ? mesas : mesas.filter((x) => lista(body.codigos).includes(x.codigo));
+      if (!elegidas.length) falla("No hay mesas para imprimir.");
+      const pdf = crearPDF(elegidas, (x) => `${urlQR}/?m=${x.codigo}`);
+      if (ajustes.urlQR !== urlQR) {
+        ajustes = { ...ajustes, urlQR };
+        escribirJSON(AJUSTES_FILE, ajustes);
+      }
+      res.writeHead(200, { ...SEGURIDAD, "Content-Type": "application/pdf", "Cache-Control": "no-store" });
+      return res.end(pdf);
+    }
+    const mUna = /^\/api\/mesas\/([A-Z0-9]{8})(\/renovar)?$/.exec(pathname);
+    if (mUna && (mUna[2] ? m === "POST" : m === "DELETE")) {
+      if (!buscarMesa(mUna[1])) return json(res, 404, { error: "Esa mesa ya no está. Recargá la página." });
+      guardarMesas(mUna[2]
+        ? mesas.map((x) => (x.codigo === mUna[1] ? { ...x, codigo: codigoNuevo() } : x))
+        : mesas.filter((x) => x.codigo !== mUna[1]));
+      return json(res, 200, respuesta());
     }
   }
 
@@ -405,9 +507,9 @@ async function rutas(req, res, url) {
       return json(res, 403, { error: "Los pedidos desde la mesa están desactivados en este momento. Pedile a un mozo." });
     }
     const body = await leerCuerpo(req);
-    const mesa = Number(body.mesa);
-    if (!Number.isInteger(mesa) || mesa < 1 || mesa > 999) falla("Escribí un número de mesa válido.");
-    if (demasiadosPedidos(ipCliente(req), mesa)) {
+    const mesa = buscarMesa(body.codigo);
+    if (!mesa) return json(res, 403, { error: "Para pedir, escaneá el QR de tu mesa." });
+    if (demasiadosPedidos(ipCliente(req), mesa.codigo)) {
       return json(res, 429, { error: "Mandaste varios pedidos seguidos. Esperá un momento o llamá a un mozo." });
     }
     const lineas = lista(body.items);
@@ -430,7 +532,8 @@ async function rutas(req, res, url) {
       id: crypto.randomUUID(),
       codigo: crypto.randomBytes(8).toString("hex"),
       numero: ++ultimoNumero,
-      mesa,
+      mesa: mesa.numero,
+      zona: mesa.zona,
       items,
       nota,
       total: items.reduce((s, i) => s + i.precio * i.cantidad, 0),
@@ -441,7 +544,7 @@ async function rutas(req, res, url) {
     pedidos.push(pedido);
     guardarPedidos();
     avisarPantallas();
-    return json(res, 201, { id: pedido.id, codigo: pedido.codigo, numero: pedido.numero, mesa, estado: pedido.estado });
+    return json(res, 201, { id: pedido.id, codigo: pedido.codigo, numero: pedido.numero, mesa: pedido.mesa, zona: pedido.zona, estado: pedido.estado });
   }
 
   // Pedidos: la barra escucha en tiempo real

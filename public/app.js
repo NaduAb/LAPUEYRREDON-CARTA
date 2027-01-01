@@ -5,14 +5,48 @@ const plata = (n) => "$ " + Number(n).toLocaleString("es-AR", { maximumFractionD
 const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const params = new URLSearchParams(location.search);
-const mesaQR = /^\d{1,3}$/.test(params.get("mesa") || "") ? params.get("mesa") : null;
+const nombreMesa = (m) => `Mesa ${m.mesa ?? m.numero}${m.zona ? " · " + m.zona : ""}`;
 
-fetch("/api/carta", { cache: "no-store" })
-  .then((r) => {
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
-  })
-  .then((data) => {
+// ---------- Mesa desde el QR: /?m=CODIGO ----------
+// El código se guarda solo en esta pestaña, por unas horas, y se saca de la dirección:
+// así quien comparte el enlace de la carta no comparte el permiso para pedir en su mesa.
+const K_QR = "pueyQR";
+const HORAS_QR = 6;
+function codigoQR() {
+  const nuevo = params.get("m");
+  if (nuevo) {
+    sessionStorage.setItem(K_QR, JSON.stringify({ codigo: nuevo, hora: Date.now() }));
+    history.replaceState(null, "", location.pathname + location.hash);
+    return nuevo;
+  }
+  try {
+    const g = JSON.parse(sessionStorage.getItem(K_QR));
+    if (Date.now() - g.hora < HORAS_QR * 3600e3) return g.codigo;
+  } catch {}
+  return null;
+}
+async function buscarMesa() {
+  const codigo = codigoQR();
+  if (!codigo) return null;
+  const r = await fetch("/api/mesa/" + encodeURIComponent(codigo), { cache: "no-store" });
+  if (r.status === 404) {
+    sessionStorage.removeItem(K_QR);
+    return { invalido: true };
+  }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return { codigo, ...(await r.json()) };
+}
+const buscarCarta = async () => {
+  const r = await fetch("/api/carta", { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+};
+
+Promise.all([buscarCarta(), buscarMesa()])
+  .then(([data, mesa]) => {
+    data.mesa = mesa && !mesa.invalido ? mesa : null;
+    data.qrInvalido = Boolean(mesa?.invalido);
+    data.pedidosActivos = data.pedidosActivos && Boolean(data.mesa); // sin QR de mesa, la carta es solo para mirar
     armarCarta(data);
     Pedido.iniciar(data);
   })
@@ -25,7 +59,7 @@ fetch("/api/carta", { cache: "no-store" })
 // =====================================================================
 //  CARTA
 // =====================================================================
-function armarCarta({ bar, grupos, pedidosActivos }) {
+function armarCarta({ bar, grupos, pedidosActivos, mesa, qrInvalido }) {
   const ICONOS = window.ICONOS;
 
   // ---------- Encabezado: ondas y copa ----------
@@ -54,9 +88,9 @@ function armarCarta({ bar, grupos, pedidosActivos }) {
   $("link-ig").href = "https://www.instagram.com/" + bar.instagram;
   $("link-mapa").href = bar.mapa;
 
-  // ---------- Mesa desde el QR: ?mesa=5 ----------
-  if (mesaQR) {
-    $("mesa").textContent = "Mesa " + mesaQR;
+  // ---------- Mesa ----------
+  if (mesa || qrInvalido) {
+    $("mesa").textContent = mesa ? nombreMesa(mesa) : "Este QR ya no funciona. Pedile a un mozo.";
     $("mesa").hidden = false;
   }
 
@@ -138,15 +172,15 @@ function itemHTML(i, c, pedible) {
 const Pedido = (() => {
   const K_CARRITO = "pueyCarrito";
   const K_ACTUAL = "pueyPedido";
-  const K_MESA = "pueyMesa";
   const FINALES = ["cargado", "cancelado"];
   const ESTADOS = {
-    nuevo: { corto: "Enviado", titulo: "Pedido enviado", texto: (m) => `Ya le llegó a la caja con tu número de mesa (${m}). En un momento lo confirman.` },
-    cargado: { corto: "Confirmado", titulo: "Pedido confirmado", texto: (m) => `Ya está cargado en tu mesa (${m}). Te lo llevamos enseguida.` },
+    nuevo: { corto: "Enviado", titulo: "Pedido enviado", texto: (m) => `Ya le llegó a la caja para la ${m}. En un momento lo confirman.` },
+    cargado: { corto: "Confirmado", titulo: "Pedido confirmado", texto: (m) => `Ya está cargado en la ${m}. Te lo llevamos enseguida.` },
     cancelado: { corto: "Cancelado", titulo: "Pedido cancelado", texto: () => "La caja no pudo tomar tu pedido. Consultale a un mozo." },
   };
 
   let activo = false;
+  let mesa = null; // {codigo, numero, zona}
   const productos = new Map(); // id -> {id, nombre, precio}
   let carrito = new Map(); // id -> cantidad
   let actual = null; // {id, codigo, numero, mesa, estado}
@@ -163,6 +197,7 @@ const Pedido = (() => {
 
   function iniciar(data) {
     activo = !!data.pedidosActivos;
+    mesa = data.mesa;
     data.grupos.forEach((g) => g.categorias.forEach((c) => c.items.forEach((i) => {
       if (i.disponible !== false && i.id) productos.set(i.id, { id: i.id, nombre: i.nombre, precio: i.precio });
     })));
@@ -216,9 +251,6 @@ const Pedido = (() => {
       else if (a === "mas" || a === "menos") cambiar(b.dataset.id, a === "mas" ? 1 : -1);
       else if (a === "enviar") enviar();
       else if (a === "otro") { actual = FINALES.includes(actual?.estado) ? null : actual; guardarActual(); cerrar(); pintarBarra(); }
-    });
-    hoja.addEventListener("input", (e) => {
-      if (e.target.id === "pedido-mesa") e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3);
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && vista) cerrar(); });
   }
@@ -297,7 +329,6 @@ const Pedido = (() => {
         pie.innerHTML = `<button type="button" class="btn-hoja btn-hoja--oscuro" data-accion="seguir">Volver a la carta</button>`;
         return;
       }
-      const mesaPrevia = $("pedido-mesa")?.value ?? mesaQR ?? localStorage.getItem(K_MESA) ?? "";
       const notaPrevia = $("pedido-nota")?.value ?? "";
       cuerpo.innerHTML = `
         ${lineas.map((l) => `
@@ -313,9 +344,9 @@ const Pedido = (() => {
             </div>
           </div>`).join("")}
         <div class="total"><span>Total</span><span>${plata(importeTotal())}</span></div>
-        <div class="campo-mesa">
-          <label for="pedido-mesa">¿En qué mesa estás?</label>
-          <input id="pedido-mesa" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="N°" value="${esc(mesaPrevia)}" />
+        <div class="pedido-mesa">
+          <p class="pedido-mesa__nombre">${esc(nombreMesa(mesa))}</p>
+          <p class="pedido-mesa__ayuda">¿Te cambiaste de lugar? Escaneá el QR de tu mesa nueva.</p>
         </div>
         <div class="campo-nota">
           <label for="pedido-nota">¿Alguna aclaración?</label>
@@ -328,13 +359,13 @@ const Pedido = (() => {
     } else if (vista === "estado" && actual) {
       const e = ESTADOS[actual.estado] || ESTADOS.nuevo;
       const paso = { nuevo: 0, cargado: 1 }[actual.estado];
-      $("hoja-titulo").textContent = `Mesa ${actual.mesa}`;
+      $("hoja-titulo").textContent = nombreMesa(actual);
       cuerpo.innerHTML = `
         <div class="estado" aria-live="polite">
           <svg aria-hidden="true" viewBox="0 0 120 120">${window.ICONOS.cervezas.svg}</svg>
           <p class="estado__numero">Pedido #${actual.numero}</p>
           <h3 class="estado__titulo">${e.titulo}</h3>
-          <p class="estado__texto">${e.texto(esc(actual.mesa))}</p>
+          <p class="estado__texto">${e.texto(esc(nombreMesa(actual)))}</p>
           ${paso !== undefined ? `<ol class="pasos">${["Enviado", "Confirmado"].map((t, i) => `<li class="${i <= paso ? "hecho" : ""}">${t}</li>`).join("")}</ol>` : ""}
         </div>`;
       pie.innerHTML = `<button type="button" class="btn-hoja btn-hoja--oscuro" data-accion="otro">${FINALES.includes(actual.estado) ? "Pedir algo más" : "Volver a la carta"}</button>`;
@@ -345,16 +376,7 @@ const Pedido = (() => {
   async function enviar() {
     if (enviando) return;
     const error = $("pedido-error");
-    const inputMesa = $("pedido-mesa");
-    const mesa = Number(inputMesa.value);
     error.textContent = "";
-    inputMesa.classList.remove("invalido");
-    if (!Number.isInteger(mesa) || mesa < 1 || mesa > 999) {
-      error.textContent = "Escribí el número de tu mesa para que te lo llevemos.";
-      inputMesa.classList.add("invalido");
-      inputMesa.focus();
-      return;
-    }
     enviando = true;
     const btn = $("btn-enviar");
     btn.disabled = true;
@@ -364,7 +386,7 @@ const Pedido = (() => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mesa,
+          codigo: mesa.codigo,
           nota: $("pedido-nota").value,
           items: [...carrito].map(([id, cantidad]) => ({ id, cantidad })),
         }),
@@ -374,8 +396,7 @@ const Pedido = (() => {
         if (r.status === 403) { activo = false; document.querySelectorAll("[data-ctrl]").forEach((el) => pintarControl(el.dataset.ctrl)); }
         throw new Error(data.error || "No se pudo enviar el pedido.");
       }
-      localStorage.setItem(K_MESA, String(mesa));
-      actual = { id: data.id, codigo: data.codigo, numero: data.numero, mesa: data.mesa, estado: data.estado };
+      actual = { id: data.id, codigo: data.codigo, numero: data.numero, mesa: data.mesa, zona: data.zona, estado: data.estado };
       guardarActual();
       carrito.clear();
       guardarCarrito();

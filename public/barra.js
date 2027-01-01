@@ -193,7 +193,7 @@
     return `
       <article class="${clases.join(" ")}">
         <div class="tarjeta__cab">
-          <h3 class="tarjeta__mesa">Mesa ${esc(p.mesa)}</h3>
+          <h3 class="tarjeta__mesa">Mesa ${esc(p.mesa)}${p.zona ? `<span class="tarjeta__zona">${esc(p.zona)}</span>` : ""}</h3>
           <span class="tarjeta__hora">${hora(p.creado)}${abierto ? `<br><span class="tarjeta__hace">${min < 1 ? "recién" : `hace ${min} min`}</span>` : ""}</span>
         </div>
         <p class="tarjeta__num">Pedido #${p.numero}</p>

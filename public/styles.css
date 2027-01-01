@@ -282,24 +282,20 @@ body.sin-scroll { overflow: hidden; }
 .linea__sub { font-size: 16px; color: var(--bordo); font-weight: 600; }
 .total { display: flex; justify-content: space-between; padding: 14px 0 6px; font-size: 21px; font-weight: 700; }
 
-.campo-mesa, .campo-nota { margin-top: 12px; }
-.campo-mesa label, .campo-nota label { display: block; margin-bottom: 6px; font-size: 17px; font-weight: 600; }
-.campo-mesa input, .campo-nota textarea {
+.pedido-mesa { margin-top: 12px; padding: 12px 14px; border: 2px solid var(--vino); border-radius: 14px; background: var(--crema-clara); }
+.pedido-mesa__nombre { margin: 0; font-family: var(--f-titulo); font-size: 22px; line-height: 1.15; }
+.pedido-mesa__ayuda { margin: 4px 0 0; font-size: 15px; }
+.campo-nota { margin-top: 12px; }
+.campo-nota label { display: block; margin-bottom: 6px; font-size: 17px; font-weight: 600; }
+.campo-nota textarea {
   border: 2px solid var(--vino);
   border-radius: 14px;
   background: var(--crema-clara);
   color: var(--vino);
   font-family: inherit;
 }
-.campo-mesa input {
-  width: 120px; height: 64px;
-  text-align: center;
-  font-family: var(--f-titulo); font-size: 32px;
-}
-.campo-mesa input::placeholder { color: rgba(79, 28, 40, .3); }
 .campo-nota textarea { width: 100%; padding: 12px; font-size: 17px; resize: none; }
-.campo-mesa input:focus, .campo-nota textarea:focus { outline: none; box-shadow: 0 0 0 3px var(--verde); }
-.campo-mesa input.invalido { border-color: var(--rojo); box-shadow: 0 0 0 3px rgba(252, 78, 72, .35); }
+.campo-nota textarea:focus { outline: none; box-shadow: 0 0 0 3px var(--verde); }
 
 .btn-hoja {
   width: 100%; min-height: 56px;

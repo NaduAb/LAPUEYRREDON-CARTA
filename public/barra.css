@@ -111,6 +111,7 @@ body.pip { margin: 0; background: var(--crema); color: var(--vino); font-family:
 .pip__sub { margin: 4px 2px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--bordo); }
 .pip .tarjeta { padding: 10px; border-radius: 12px; }
 .pip .tarjeta__mesa { font-size: 20px; }
+.tarjeta__zona { display: block; margin-top: 3px; font-family: var(--f-texto); font-weight: 700; font-size: 16px; }
 .pip .tarjeta__items { font-size: 16px; margin-top: 6px; }
 .pip .tarjeta__nota { font-size: 15px; margin-top: 6px; }
 .pip .tarjeta__total { display: none; }
