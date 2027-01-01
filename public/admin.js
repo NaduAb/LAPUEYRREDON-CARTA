@@ -138,7 +138,7 @@
       ? `${mesas.length} ${mesas.length === 1 ? "mesa cargada" : "mesas cargadas"}`
       : "Todavía no hay mesas: sin ellas nadie puede pedir";
     $("zonas").innerHTML = zonas.filter(Boolean).map((z) => `<option value="${esc(z)}"></option>`).join("");
-    $("mesas-imprimir").hidden = !mesas.length;
+    $("mesas-imprimir").hidden = $("btn-borrar-mesas").hidden = !mesas.length;
     $("lista-mesas").innerHTML = zonas.map((z) => {
       const deZona = mesas.filter((m) => m.zona === z);
       return `
@@ -175,6 +175,15 @@
       pintarMesas(r.mesas);
       $("mesa-desde").value = $("mesa-hasta").value = "";
       toast(r.agregadas === 1 ? "1 mesa agregada." : `${r.agregadas} mesas agregadas.`);
+    } catch (err) { errorPanel(err); }
+  });
+
+  $("btn-borrar-mesas").addEventListener("click", async () => {
+    const cuales = mesas.length === 1 ? "la única mesa cargada" : `las ${mesas.length} mesas`;
+    if (!confirm(`¿Eliminar ${cuales}?\n\nTodos los QR impresos dejan de funcionar y nadie va a poder pedir hasta que cargues mesas de nuevo. Si las volvés a cargar, los códigos son otros y hay que reimprimir.`)) return;
+    try {
+      pintarMesas((await api("POST", "/api/mesas/borrar", { codigos: mesas.map((m) => m.codigo) })).mesas);
+      toast("Mesas eliminadas.");
     } catch (err) { errorPanel(err); }
   });
 

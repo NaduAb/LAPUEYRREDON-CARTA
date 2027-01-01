@@ -455,6 +455,11 @@ async function rutas(req, res, url) {
       res.writeHead(200, { ...SEGURIDAD, "Content-Type": "application/pdf", "Cache-Control": "no-store" });
       return res.end(pdf);
     }
+    if (pathname === "/api/mesas/borrar" && m === "POST") {
+      const codigos = new Set(lista((await leerCuerpo(req)).codigos));
+      guardarMesas(mesas.filter((x) => !codigos.has(x.codigo)));
+      return json(res, 200, respuesta());
+    }
     const mUna = /^\/api\/mesas\/([A-Z0-9]{8})(\/renovar)?$/.exec(pathname);
     if (mUna && (mUna[2] ? m === "POST" : m === "DELETE")) {
       if (!buscarMesa(mUna[1])) return json(res, 404, { error: "Esa mesa ya no está. Recargá la página." });
