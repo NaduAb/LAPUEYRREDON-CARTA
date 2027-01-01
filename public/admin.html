@@ -55,6 +55,23 @@
       </div>
     </section>
 
+    <details class="copias" id="copias">
+      <summary class="copias__cab">
+        <span class="ajustes__titulo">Copias de seguridad</span>
+        <span class="ajustes__ayuda">Volver a una carta anterior o bajar todo a tu computadora</span>
+      </summary>
+      <div class="copias__cuerpo">
+        <div class="copias__botones">
+          <button class="btn btn--principal" type="button" id="btn-descargar">Descargar copia</button>
+          <button class="btn btn--claro" type="button" id="btn-archivo">Restaurar desde un archivo</button>
+          <input type="file" id="archivo-copia" accept=".json,application/json" hidden />
+        </div>
+        <p class="ajustes__ayuda">El archivo incluye la carta y los pedidos. Bajalo una vez por semana y guardalo fuera de internet.</p>
+        <h3 class="copias__subtitulo">Cartas anteriores</h3>
+        <div id="lista-copias"></div>
+      </div>
+    </details>
+
     <div class="herramientas">
       <div class="herramientas__inner">
         <label class="buscar">

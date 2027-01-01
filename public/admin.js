@@ -80,6 +80,7 @@
     render();
     actualizarBarra();
     pintarAjustePedidos(data.pedidosActivos);
+    pintarCopias();
   }
 
   // ---------- Pedidos desde la mesa (activar / desactivar) ----------
@@ -105,6 +106,77 @@
     } finally {
       e.target.disabled = false;
     }
+  });
+
+  // ---------- Copias de seguridad ----------
+  const fechaHora = (iso) =>
+    new Date(iso).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+  const cuantos = (n, uno, varios) => (n ? `${n} ${n === 1 ? uno : varios}` : "");
+
+  function errorCopias(e) {
+    if (e.status === 401) mostrarLogin("Tu sesión venció. Entrá de nuevo.");
+    else toast(e.message || "No se pudo completar.", true);
+  }
+
+  async function pintarCopias() {
+    if (!$("copias").open) return;
+    try {
+      const copias = await api("GET", "/api/copias");
+      $("lista-copias").innerHTML = copias.length
+        ? copias.map((c) => {
+            const dif = [
+              cuantos(c.precios, "precio distinto", "precios distintos"),
+              cuantos(c.vuelven, "producto que ya no está", "productos que ya no están"),
+              cuantos(c.seVan, "producto menos", "productos menos"),
+              cuantos(c.otros, "producto con otros cambios", "productos con otros cambios"),
+            ].filter(Boolean).join(" · ") || "Igual a la carta actual";
+            return `
+            <div class="copia">
+              <div>
+                <p class="copia__fecha">Carta guardada el ${esc(fechaHora(c.fecha))}</p>
+                <p class="ajustes__ayuda">${c.productos} productos. ${esc(dif)}</p>
+              </div>
+              <button class="btn-agregar" type="button" data-copia="${c.version}" data-fecha="${esc(fechaHora(c.fecha))}">Restaurar</button>
+            </div>`;
+          }).join("")
+        : `<p class="vacio">Todavía no hay copias. Se crea una sola cada vez que guardás cambios.</p>`;
+    } catch (e) { errorCopias(e); }
+  }
+
+  async function restaurar(datos, cual) {
+    const aviso = hayCambios() ? "\n\nOjo: tenés cambios sin guardar y se van a perder." : "";
+    if (!confirm(`¿Volver a la carta ${cual}?\n\nCambian precios, descripciones y disponibilidad, y se ve enseguida. La carta actual queda guardada como copia.${aviso}`)) return;
+    try {
+      await api("POST", "/api/copias/restaurar", { version: estado.version, ...datos });
+      await cargar();
+      toast("Carta restaurada.");
+    } catch (e) { errorCopias(e); }
+  }
+
+  $("copias").addEventListener("toggle", pintarCopias);
+  $("lista-copias").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-copia]");
+    if (b) restaurar({ copia: Number(b.dataset.copia) }, `del ${b.dataset.fecha}`);
+  });
+  $("btn-descargar").addEventListener("click", async () => {
+    try {
+      const copia = await api("GET", "/api/copias/descarga");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }));
+      a.download = `la-pueyrredon-copia-${new Date().toLocaleDateString("sv-SE")}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (e) { errorCopias(e); }
+  });
+  $("btn-archivo").addEventListener("click", () => $("archivo-copia").click());
+  $("archivo-copia").addEventListener("change", async (e) => {
+    const archivo = e.target.files[0];
+    e.target.value = ""; // permite volver a elegir el mismo archivo
+    if (!archivo) return;
+    let copia;
+    try { copia = JSON.parse(await archivo.text()); } catch {}
+    if (copia?.tipo !== "copia-la-pueyrredon" || !copia.carta?.grupos) return toast("Ese archivo no es una copia de la carta.", true);
+    restaurar({ grupos: copia.carta.grupos }, `del archivo "${archivo.name}"`);
   });
 
   $("form-login").addEventListener("submit", async (e) => {
@@ -333,6 +405,7 @@
       original = JSON.stringify(estado.grupos);
       render();
       toast("Cambios guardados. Ya se ven en la carta.");
+      pintarCopias();
     } catch (e) {
       if (e.status === 401) {
         token = null;

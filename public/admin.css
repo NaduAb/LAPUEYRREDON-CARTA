@@ -271,3 +271,19 @@ button, input, textarea { font: inherit; color: inherit; }
 .ajustes__titulo { margin: 0; font-family: var(--f-titulo); font-weight: 400; font-size: 17px; }
 .ajustes__ayuda { margin: 2px 0 0; font-size: 14px; color: var(--bordo); }
 .ajustes__link { color: var(--vino); font-weight: 700; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ---------- Copias de seguridad ---------- */
+.copias { background: var(--crema-clara); border-bottom: 2px solid rgba(79, 28, 40, .15); }
+.copias__cab, .copias__cuerpo { max-width: 900px; margin: 0 auto; padding: 12px 16px; }
+.copias__cab { cursor: pointer; }
+.copias__cab .ajustes__ayuda { display: block; }
+.copias__cuerpo { padding-top: 0; }
+.copias__botones { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.copias__subtitulo { margin: 16px 0 4px; font-size: 16px; }
+#lista-copias { max-height: 340px; overflow-y: auto; }
+.copia {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-top: 1px solid rgba(79, 28, 40, .2);
+}
+.copia__fecha { margin: 0; font-weight: 700; }
+.btn--claro { background: #fff; }

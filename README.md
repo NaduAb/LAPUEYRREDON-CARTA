@@ -38,11 +38,20 @@ public/              Páginas (carta, admin, barra), estilos y dibujos
 data/carta.json      Productos, precios y secciones (se editan desde /admin)
 data/pedidos.json    Pedidos recibidos (no se sube)
 data/ajustes.json    Pedidos activados/desactivados (no se sube)
+data/copias/         Versiones anteriores de la carta (no se sube)
 data/sesiones.json   Sesiones abiertas del panel y la caja (no se sube)
 config.json          Contraseña (no se sube; ver config.example.json)
 ```
 
 El puerto se puede cambiar con la variable de entorno `PORT` (por defecto 8080).
+
+## Copias de seguridad
+
+En `/admin`, sección **Copias de seguridad**:
+
+- Cada vez que se guardan cambios queda una copia de la carta anterior. Se conservan las últimas 30 y, además, la última de cada uno de los últimos 30 días con cambios. Se vuelve a cualquiera con **Restaurar**.
+- **Descargar copia** baja la carta y los pedidos a la computadora. Conviene hacerlo una vez por semana: las copias automáticas están en el mismo disco que los datos, y el archivo es lo que queda si ese disco falla.
+- **Restaurar desde un archivo** recupera la carta de una copia descargada. Los pedidos quedan en el archivo como historial, no se vuelven a cargar.
 
 ## Publicar en Railway
 
@@ -57,7 +66,7 @@ Configuración del servicio, creado a partir de este repositorio de GitHub:
 | Réplicas | 1 (los pedidos en vivo se manejan en un solo proceso) |
 | Región | US East, la más cercana a Santa Fe |
 | Serverless | Desactivado |
-| Backups del volumen | Diario, en la pestaña Backups del servicio |
+| Backups del volumen | Requieren el plan Pro. Sin él, usar las copias del panel (ver abajo) |
 | Dominio | Settings → Networking → Public Networking → Generate Domain, o + Custom Domain |
 
 Si falta la contraseña o el volumen, el servidor no arranca y lo explica en los logs. `PORT` y la ubicación del volumen las define Railway: no hay que cargarlas.

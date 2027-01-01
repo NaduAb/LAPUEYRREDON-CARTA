@@ -6,6 +6,7 @@ data/pedidos.json
 data/ajustes.json
 data/sesiones.json
 data/*.backup.json
+data/copias/
 data/*.tmp
 
 # Varios

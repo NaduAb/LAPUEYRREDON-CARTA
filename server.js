@@ -14,7 +14,7 @@ const DISCO = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
 const DATA_DIR = DISCO ? path.resolve(DISCO) : path.join(ROOT, "data");
 const CARTA_INICIAL = path.join(ROOT, "data", "carta.json"); // la carta que viene en el repositorio
 const CARTA_FILE = path.join(DATA_DIR, "carta.json");
-const CARTA_BACKUP = path.join(DATA_DIR, "carta.backup.json");
+const COPIAS_DIR = path.join(DATA_DIR, "copias"); // versiones anteriores de la carta
 const PEDIDOS_FILE = path.join(DATA_DIR, "pedidos.json");
 const AJUSTES_FILE = path.join(DATA_DIR, "ajustes.json");
 const SESIONES_FILE = path.join(DATA_DIR, "sesiones.json");
@@ -22,6 +22,8 @@ const CONFIG = path.join(ROOT, "config.json");
 const PORT = Number(process.env.PORT) || 8080;
 const SESION_DIAS = 7;
 const MAX_PEDIDOS_GUARDADOS = 5000;
+const COPIAS_RECIENTES = 30; // se guardan las últimas 30 versiones…
+const COPIAS_DIAS = 30; // …y además la última de cada uno de los últimos 30 días con cambios
 
 // ---------- Controles antes de arrancar en Railway ----------
 // Sin estas dos cosas parecería funcionar, pero cada actualización borraría precios y pedidos o cambiaría la contraseña.
@@ -58,7 +60,7 @@ if (!PASSWORD) {
 }
 
 // ---------- Primer arranque en un disco nuevo: copiar la carta del repositorio ----------
-fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(COPIAS_DIR, { recursive: true });
 if (!fs.existsSync(CARTA_FILE)) {
   fs.copyFileSync(CARTA_INICIAL, CARTA_FILE);
   console.log("Carta inicial copiada a " + CARTA_FILE);
@@ -71,13 +73,54 @@ let pedidos = leerJSON(PEDIDOS_FILE, []);
 let ultimoNumero = pedidos.reduce((m, p) => Math.max(m, p.numero || 0), 0);
 
 function guardarCarta(nueva) {
-  fs.copyFileSync(CARTA_FILE, CARTA_BACKUP);
+  escribirJSON(archivoCopia(carta.version), carta);
   escribirJSON(CARTA_FILE, nueva);
   carta = nueva;
+  podarCopias();
 }
 function guardarPedidos() {
   if (pedidos.length > MAX_PEDIDOS_GUARDADOS) pedidos = pedidos.slice(-MAX_PEDIDOS_GUARDADOS);
   escribirJSON(PEDIDOS_FILE, pedidos);
+}
+
+// ---------- Copias de seguridad de la carta ----------
+// Antes de cada cambio se guarda la versión que estaba publicada: copias/carta-12.json
+const archivoCopia = (version) => path.join(COPIAS_DIR, `carta-${version}.json`);
+const diaArgentina = (iso) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 10);
+
+function leerCopias() {
+  return fs.readdirSync(COPIAS_DIR)
+    .filter((f) => /^carta-\d+\.json$/.test(f))
+    .map((f) => leerJSON(path.join(COPIAS_DIR, f), null))
+    .filter((c) => c && Array.isArray(c.grupos) && !Number.isNaN(Date.parse(c.actualizado)))
+    .sort((a, b) => b.version - a.version);
+}
+function podarCopias() {
+  try {
+    const dias = new Set();
+    leerCopias().forEach((c, n) => {
+      const dia = diaArgentina(c.actualizado);
+      const ultimaDelDia = !dias.has(dia) && dias.size < COPIAS_DIAS;
+      if (ultimaDelDia) dias.add(dia);
+      if (n >= COPIAS_RECIENTES && !ultimaDelDia) fs.unlinkSync(archivoCopia(c.version));
+    });
+  } catch (e) {
+    console.error("No se pudieron ordenar las copias:", e.message); // la carta ya quedó guardada
+  }
+}
+const productosDe = (grupos) => new Map(grupos.flatMap((g) => g.categorias.flatMap((c) => c.items.map((i) => [i.id, i]))));
+// Qué cambiaría en la carta de hoy si se restaura esta copia
+function compararConActual(grupos) {
+  const copia = productosDe(grupos), hoy = productosDe(carta.grupos);
+  let precios = 0, otros = 0, vuelven = 0, seVan = 0;
+  for (const [id, i] of copia) {
+    const h = hoy.get(id);
+    if (!h) { vuelven++; continue; }
+    if (h.precio !== i.precio) precios++;
+    if (h.nombre !== i.nombre || (h.descripcion || "") !== (i.descripcion || "") || h.disponible !== i.disponible) otros++;
+  }
+  for (const id of hoy.keys()) if (!copia.has(id)) seVan++;
+  return { productos: copia.size, precios, otros, vuelven, seVan };
 }
 
 // ---------- Validación ----------
@@ -291,6 +334,33 @@ async function rutas(req, res, url) {
     const nueva = { version: carta.version + 1, actualizado: new Date().toISOString(), bar: carta.bar, grupos: limpiarGrupos(body.grupos) };
     guardarCarta(nueva);
     return json(res, 200, { version: nueva.version, grupos: nueva.grupos });
+  }
+
+  // Copias de seguridad
+  if (pathname.startsWith("/api/copias")) {
+    if (!autorizado(req)) return json(res, 401, { error: "Tu sesión venció. Entrá de nuevo." });
+    if (pathname === "/api/copias" && m === "GET") {
+      return json(res, 200, leerCopias().map((c) => ({ version: c.version, fecha: c.actualizado, ...compararConActual(c.grupos) })));
+    }
+    if (pathname === "/api/copias/descarga" && m === "GET") {
+      return json(res, 200, { tipo: "copia-la-pueyrredon", creada: new Date().toISOString(), carta, ajustes, pedidos: pedidos.map(sinCodigo) });
+    }
+    if (pathname === "/api/copias/restaurar" && m === "POST") {
+      const body = await leerCuerpo(req);
+      if (body.version !== carta.version) {
+        return json(res, 409, { error: "La carta se modificó desde otro dispositivo. Recargá para ver la última versión." });
+      }
+      let grupos = body.grupos; // desde un archivo descargado
+      if (body.copia !== undefined) { // desde la lista del panel
+        const copia = Number.isInteger(body.copia) ? leerJSON(archivoCopia(body.copia), null) : null;
+        if (!copia) return json(res, 404, { error: "Esa copia ya no está. Recargá la página." });
+        grupos = copia.grupos;
+      }
+      const limpios = limpiarGrupos(grupos);
+      if (!productosDe(limpios).size) falla("Esa copia no tiene productos.");
+      guardarCarta({ version: carta.version + 1, actualizado: new Date().toISOString(), bar: carta.bar, grupos: limpios });
+      return json(res, 200, { version: carta.version });
+    }
   }
 
   // Sesión
